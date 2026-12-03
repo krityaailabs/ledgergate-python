@@ -1,12 +1,12 @@
 {
-  "supported_version": null,
-  "server_name": null,
-  "tools_list_ttl_ms": null,
-  "tools_list_cache_scope": null,
-  "mismatch_http_status": null,
-  "mismatch_error_code": null,
-  "get_http_status": null,
-  "lg003_closes": null,
-  "first_booking_result_type": null,
-  "final_booking_status": null
+  "supported_version": "2026-07-28",
+  "server_name": "ledgergate",
+  "tools_list_ttl_ms": 300000,
+  "tools_list_cache_scope": "public",
+  "mismatch_http_status": 400,
+  "mismatch_error_code": -32020,
+  "get_http_status": 405,
+  "lg003_closes": "17:30",
+  "first_booking_result_type": "input_required",
+  "final_booking_status": "booked"
 }
