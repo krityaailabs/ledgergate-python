@@ -1,0 +1,100 @@
+"""Two checks the specification asks for that the Python SDK does not make for us.
+
+1. Serve one protocol revision only. The SDK answers both the 2026-07-28 revision and
+   the older handshake-based revisions on the same endpoint, with no switch to turn the
+   older ones off. LedgerGate speaks 2026-07-28 only.
+2. Treat a call to a tool that does not exist as a protocol error (invalid params).
+   The SDK reports it as a failed tool instead.
+
+Both are refused here, before the SDK sees the request.
+"""
+
+import json
+from collections.abc import Collection
+from typing import Any
+
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+SUPPORTED_VERSIONS = ["2026-07-28"]
+INVALID_PARAMS = -32602
+HEADER_MISMATCH = -32020
+UNSUPPORTED_PROTOCOL_VERSION = -32022
+
+
+class ModernOnly:
+    def __init__(self, app: ASGIApp, tool_names: Collection[str], path: str = "/mcp") -> None:
+        self.app = app
+        self.tool_names = frozenset(tool_names)
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] != self.path or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+
+        body = await _read_body(receive)
+        request = _parse(body)
+        headers = {name.decode("latin-1").lower(): value.decode("latin-1")
+                   for name, value in scope["headers"]}
+        error = self._check(headers.get("mcp-protocol-version"), request)
+        if error is None:
+            await self.app(scope, _replay(body), send)
+            return
+
+        reply = json.dumps({"jsonrpc": "2.0", "id": request.get("id"), "error": error}).encode()
+        await send({
+            "type": "http.response.start",
+            "status": 400,
+            "headers": [(b"content-type", b"application/json"),
+                        (b"content-length", str(len(reply)).encode())],
+        })
+        await send({"type": "http.response.body", "body": reply})
+
+    def _check(self, requested: str | None, request: dict[str, Any]) -> dict[str, Any] | None:
+        if requested is None:
+            return {"code": HEADER_MISMATCH,
+                    "message": "Header mismatch: the MCP-Protocol-Version header is required"}
+        if requested not in SUPPORTED_VERSIONS:
+            return {"code": UNSUPPORTED_PROTOCOL_VERSION,
+                    "message": f"Unsupported protocol version {requested}",
+                    "data": {"supported": SUPPORTED_VERSIONS, "requested": requested}}
+        params = request.get("params")
+        if request.get("method") == "tools/call" and isinstance(params, dict):
+            name = params.get("name")
+            if isinstance(name, str) and name not in self.tool_names:
+                return {"code": INVALID_PARAMS, "message": f"Unknown tool: {name}"}
+        return None
+
+
+async def _read_body(receive: Receive) -> bytes:
+    chunks: list[bytes] = []
+    while True:
+        message: Message = await receive()
+        if message["type"] != "http.request":
+            break
+        chunks.append(message.get("body", b""))
+        if not message.get("more_body", False):
+            break
+    return b"".join(chunks)
+
+
+def _parse(body: bytes) -> dict[str, Any]:
+    try:
+        parsed = json.loads(body)
+    except ValueError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _replay(body: bytes) -> Receive:
+    """Hand the body we already read to the SDK as if it had just arrived."""
+    sent = False
+
+    async def receive() -> Message:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return {"type": "http.disconnect"}
+
+    return receive

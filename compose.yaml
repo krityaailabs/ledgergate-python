@@ -1,0 +1,28 @@
+# Shared lab tools plus LedgerGate itself. Same file layout in both track repos.
+name: ledgergate
+
+services:
+  ledgergate:
+    build: .
+    environment:
+      LEDGERGATE_REQUEST_STATE_SECRET: ${LEDGERGATE_REQUEST_STATE_SECRET:?copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${LEDGERGATE_PORT:-8080}:8080"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?copy .env.example to .env first}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+
+  inspector:
+    image: ghcr.io/modelcontextprotocol/inspector:2.17.0
+    environment:
+      MCP_CATALOG_PATH: /catalog/mcp.json
+    volumes:
+      - ./inspector:/catalog:ro
+    ports:
+      - "127.0.0.1:6274:6274"

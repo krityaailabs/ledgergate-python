@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ledgergate": {
+      "type": "streamable-http",
+      "url": "http://ledgergate:8080/mcp",
+      "protocolEra": "modern"
+    }
+  }
+}
