@@ -38,7 +38,7 @@ class ModernOnly:
                    for name, value in scope["headers"]}
         error = self._check(headers.get("mcp-protocol-version"), request)
         if error is None:
-            await self.app(scope, _replay(body), send)
+            await self.app(scope, _replay(body, receive), send)
             return
 
         reply = json.dumps({"jsonrpc": "2.0", "id": request.get("id"), "error": error}).encode()
@@ -86,15 +86,19 @@ def _parse(body: bytes) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _replay(body: bytes) -> Receive:
-    """Hand the body we already read to the SDK as if it had just arrived."""
+def _replay(body: bytes, receive: Receive) -> Receive:
+    """Hand the body we already read to the SDK as if it had just arrived.
+
+    After that, pass the real channel through, so a long-lived reply (the stream opened
+    by subscriptions/listen) stays open until the client really disconnects.
+    """
     sent = False
 
-    async def receive() -> Message:
+    async def replay() -> Message:
         nonlocal sent
         if not sent:
             sent = True
             return {"type": "http.request", "body": body, "more_body": False}
-        return {"type": "http.disconnect"}
+        return await receive()
 
-    return receive
+    return replay

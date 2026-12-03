@@ -16,6 +16,7 @@ from mcp.server.request_state import RequestStateSecurity
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.exceptions import MCPError
 from mcp.types import (
+    INVALID_PARAMS,
     MISSING_REQUIRED_CLIENT_CAPABILITY,
     ClientCapabilities,
     ElicitationCapability,
@@ -133,6 +134,10 @@ async def book_branch_appointment(
             input_requests={"confirm": question},
             request_state=f"appointment:{branch}",
         )
+    if ctx.request_state != f"appointment:{branch}":
+        # Answers without the state we issued for this branch are not trusted. The SDK has
+        # already checked the integrity of any state that was sent; a missing one is our job.
+        raise MCPError(code=INVALID_PARAMS, message="Invalid or expired requestState")
     answer = ctx.input_responses.get("confirm")
     confirmed = (
         isinstance(answer, ElicitResult)
