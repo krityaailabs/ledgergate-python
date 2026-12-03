@@ -1,0 +1,6 @@
+# Three headers that are the same on every request in this lab.
+# Each request also needs its own Mcp-Method header, and three kinds need Mcp-Name.
+# Use with:  curl -K labs/s01/common.curl ...
+header = "Content-Type: application/json"
+header = "Accept: application/json, text/event-stream"
+header = "MCP-Protocol-Version: 2026-07-28"

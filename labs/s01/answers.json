@@ -1,0 +1,12 @@
+{
+  "supported_version": null,
+  "server_name": null,
+  "tools_list_ttl_ms": null,
+  "tools_list_cache_scope": null,
+  "mismatch_http_status": null,
+  "mismatch_error_code": null,
+  "get_http_status": null,
+  "lg003_closes": null,
+  "first_booking_result_type": null,
+  "final_booking_status": null
+}

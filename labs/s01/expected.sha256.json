@@ -1,0 +1,12 @@
+{
+  "supported_version": "fa9c5018570e738b118368e6a14b0085973907e6346dd3baceef8e362dffc262",
+  "server_name": "69344d7358148b9933c4f3a6e2c6f42162855df7ba79fc5882dc2c2bb96a9739",
+  "tools_list_ttl_ms": "6ce318969619d1c360b6144be09e3d3a22674897c7cbfe995716ed8b7ff7c4cf",
+  "tools_list_cache_scope": "efa1f375d76194fa51a3556a97e641e61685f914d446979da50a551a4333ffd7",
+  "mismatch_http_status": "26d228663f13a88592a12d16cf9587caab0388b262d6d9f126ed62f9333aca94",
+  "mismatch_error_code": "750cfda392bfd62149578ef539ebac72128fcb886da07d07de7c9e560437f240",
+  "get_http_status": "a73b320dc0d3a57c03f897eb28ca91e623c5ee635db59476ba3178c90b94019f",
+  "lg003_closes": "c260ed792761d8933edc248b8b3cf6e951a8e6a1950df6727a7c13c4de9f6a0c",
+  "first_booking_result_type": "c20471bc372e623641ff11617f2749f01bef3d0f6d0427df073561eb0b20b60c",
+  "final_booking_status": "6796883fecf6b1accddf2392813da69bfbf7612c9a758679090c1059b139365d"
+}

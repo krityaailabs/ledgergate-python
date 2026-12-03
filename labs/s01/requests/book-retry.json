@@ -1,0 +1,33 @@
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
+    "name": "book_branch_appointment",
+    "arguments": {
+      "branch": "LG-002",
+      "topic": "a mortgage"
+    },
+    "inputResponses": {
+      "confirm": {
+        "action": "accept",
+        "content": {
+          "confirm": true
+        }
+      }
+    },
+    "requestState": "PASTE_REQUEST_STATE_HERE",
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "curl-lab",
+        "version": "1.0.0"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {
+        "elicitation": {
+          "form": {}
+        }
+      }
+    }
+  }
+}
