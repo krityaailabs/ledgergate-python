@@ -1,6 +1,6 @@
 {
-  "health_status": null,
-  "server_version": null,
-  "keycloak_realm": null,
-  "inspector_tool_count": null
+  "health_status": "ok",
+  "server_version": "0.1.0",
+  "keycloak_realm": "master",
+  "inspector_tool_count": 2
 }
