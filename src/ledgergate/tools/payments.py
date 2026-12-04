@@ -38,6 +38,7 @@ KEY_REUSED = "This idempotency key was already used for a different payment."
 
 # (customer_id, idempotency_key) -> (request digest, result). In this process only (one copy: see Section 3).
 _DONE: dict[tuple[str, str], tuple[str, Payment]] = {}
+_USED: set[str] = set()            # nonces of confirmations already answered (one copy only)
 _DONE_LOCK = threading.RLock()   # held from the lookup to the stored result: two calls with one key
 #                                  cannot both pay
 
@@ -189,9 +190,10 @@ def register(mcp: MCPServer) -> list[str]:
             return ask_to_confirm(args, digest)
         # Round two: the answer is only as good as the state it came with.
         nonce = read_state(ctx.request_state, args, digest)
-        # TODO(lab s03): a confirmation is single-use. Refuse this nonce if it was used before
-        # (the same error as read_state), and record it as used.
-        _ = nonce
+        with _DONE_LOCK:                    # a confirmation is single-use
+            if nonce in _USED:
+                raise MCPError(code=INVALID_PARAMS, message="Invalid or expired requestState")
+            _USED.add(nonce)
         answer = ctx.input_responses.get("confirm")
         confirmed = (isinstance(answer, ElicitResult) and answer.action == "accept"
                      and bool((answer.content or {}).get("confirm")))
