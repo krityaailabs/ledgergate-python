@@ -12,6 +12,10 @@
     {
       "customer_id": "C-1003",
       "name": "Chen Liu"
+    },
+    {
+      "customer_id": "C-1004",
+      "name": "Dara Mensah"
     }
   ],
   "accounts": [
@@ -54,6 +58,22 @@
       "currency": "EUR",
       "balance": "14624.80",
       "status": "frozen"
+    },
+    {
+      "account_id": "A-2006",
+      "customer_id": "C-1004",
+      "type": "current",
+      "currency": "GBP",
+      "balance": "398.16",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2007",
+      "customer_id": "C-1004",
+      "type": "savings",
+      "currency": "GBP",
+      "balance": "624.80",
+      "status": "open"
     }
   ],
   "transactions": {
@@ -377,6 +397,74 @@
         "amount": "12.40",
         "currency": "EUR",
         "balance_after": "15012.40"
+      }
+    ],
+    "A-2006": [
+      {
+        "transaction_id": "T-10043",
+        "booked_on": "2026-11-04",
+        "description": "Bookshop",
+        "amount": "-15.50",
+        "currency": "GBP",
+        "balance_after": "398.16"
+      },
+      {
+        "transaction_id": "T-10042",
+        "booked_on": "2026-11-03",
+        "description": "Phone bill",
+        "amount": "-24.99",
+        "currency": "GBP",
+        "balance_after": "413.66"
+      },
+      {
+        "transaction_id": "T-10041",
+        "booked_on": "2026-11-02",
+        "description": "Restaurant",
+        "amount": "-42.75",
+        "currency": "GBP",
+        "balance_after": "438.65"
+      },
+      {
+        "transaction_id": "T-10040",
+        "booked_on": "2026-11-01",
+        "description": "Train ticket",
+        "amount": "-18.60",
+        "currency": "GBP",
+        "balance_after": "481.40"
+      }
+    ],
+    "A-2007": [
+      {
+        "transaction_id": "T-10047",
+        "booked_on": "2026-11-04",
+        "description": "Transfer to current",
+        "amount": "-200.00",
+        "currency": "GBP",
+        "balance_after": "624.80"
+      },
+      {
+        "transaction_id": "T-10046",
+        "booked_on": "2026-11-03",
+        "description": "Interest",
+        "amount": "12.40",
+        "currency": "GBP",
+        "balance_after": "824.80"
+      },
+      {
+        "transaction_id": "T-10045",
+        "booked_on": "2026-11-02",
+        "description": "Transfer to current",
+        "amount": "-200.00",
+        "currency": "GBP",
+        "balance_after": "812.40"
+      },
+      {
+        "transaction_id": "T-10044",
+        "booked_on": "2026-11-01",
+        "description": "Interest",
+        "amount": "12.40",
+        "currency": "GBP",
+        "balance_after": "1012.40"
       }
     ]
   }

@@ -13,7 +13,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from ledgergate.modern_only import ModernOnly
-from ledgergate.tools import accounts, branches, transactions
+from ledgergate.tools import accounts, branches, payments, transactions
 
 SERVER_NAME = "ledgergate"
 SERVER_VERSION = "0.1.0"
@@ -47,7 +47,10 @@ mcp = MCPServer(
     request_state_security=_request_state_security(),
 )
 
-TOOL_NAMES = [*branches.register(mcp), *accounts.register(mcp), *transactions.register(mcp)]
+TOOL_NAMES = [
+    *branches.register(mcp), *accounts.register(mcp), *transactions.register(mcp),
+    *payments.register(mcp),
+]
 
 
 @mcp.custom_route("/healthz", methods=["GET"])

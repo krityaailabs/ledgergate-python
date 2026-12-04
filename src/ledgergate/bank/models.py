@@ -39,3 +39,16 @@ class TransactionPage(BaseModel):
     next_cursor: str | None = Field(
         default=None, description="Pass this back as cursor for the next page; null on the last page"
     )
+
+
+class Payment(BaseModel):
+    payment_id: str | None = Field(description="Payment id, for example P-50001; null when cancelled")
+    status: Literal["completed", "cancelled"] = Field(description="completed, or cancelled by the user")
+    from_account_id: str = Field(description="Account the money leaves")
+    to_account_id: str = Field(description="Account the money arrives in")
+    amount: str = Field(description="Decimal string with two places")
+    currency: str = Field(description="ISO 4217 currency code")
+    reference: str = Field(description="The payer's reference")
+    balance_after: str | None = Field(
+        description="Balance of the paying account after the payment; null when cancelled"
+    )
