@@ -111,8 +111,10 @@ def execute(args: dict, digest: str) -> Payment:
 def register(mcp: MCPServer) -> list[str]:
     @mcp.tool(
         title="Make a payment",
+        # Hints for the client, not guarantees: money leaving an account cannot be undone (destructive),
+        # and the same idempotency_key makes the same payment once (idempotent).
         annotations=ToolAnnotations(
-            read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+            read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False
         ),
     )
     def make_payment(
