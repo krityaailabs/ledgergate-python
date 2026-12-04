@@ -26,7 +26,7 @@ Stop everything with `docker compose down`.
 ```
 uv sync
 uv run pytest tests/test_server.py
-uv run pytest tests/test_labs.py -k s01
+uv run pytest tests/test_labs.py -k s02
 uv run uvicorn ledgergate.server:app --port 8080
 ```
 
@@ -42,15 +42,23 @@ A fresh clone is on `main`, which is the Section 0 start state. The finished sta
 | `s00` | Section 0 lab done |
 | `s01-start` | Section 1 lab not done: `labs/s01/answers.json` is empty |
 | `s01` | Section 1 lab done |
+| `s02-start` | Section 2 lab not done: `list_transactions` does not page yet (`TODO(lab s02)`) and `labs/s02/answers.json` is empty |
+| `s02` | Section 2 lab done: paging works and the worksheet is filled in |
 
-From Section 1 on, start each lab on your own branch: `git switch -c my-s01 s01-start`. A finish tag holds a filled-in worksheet. It is the answer key, so open it after you have tried.
+From Section 1 on, start each lab on your own branch: `git switch --detach sNN-start`, then `git switch -c my-sNN`. Commit your worksheet before you switch to the next tag. A finish tag holds a filled-in worksheet. It is the answer key, so open it after you have tried.
 
 ## Settings
 
 `.env` holds the ports and two local-only test values. If port 8080 is taken on your machine, change `LEDGERGATE_PORT` in `.env` and use that port in every command.
 
-## What is here in Sections 0 and 1
+## What is here
 
-A small preview server with two tools that touch no customer data: `get_branch_hours` and `book_branch_appointment`. You do not write server code yet. In Section 1 you talk to this server with curl and read every header. You build the real LedgerGate tools from Section 2.
+**Sections 0 and 1:** a preview with two tools that touch no customer data, `get_branch_hours` and `book_branch_appointment`. In Section 1 you talk to the server with curl and read every header.
+
+**Section 2 (LedgerGate v0):** three read-only tools on the bank's synthetic data. `list_accounts` takes a customer id; `get_account` takes an account id; `list_transactions` takes an account id, a page size (`limit`, 1 to 50) and a `cursor`, and returns one page with a `next_cursor`. Every tool has an output schema, and a failed lookup comes back as a tool error that says what to do next.
+
+- `src/ledgergate/server.py` wires the server together; it holds no tools.
+- `src/ledgergate/bank/` holds the bank's synthetic data (`bank.json`, shared with the Java track) and its types.
+- `src/ledgergate/tools/` holds the tools, one module per area: `branches.py`, `accounts.py`, `transactions.py`.
 
 All data is synthetic. LedgerGate is not a real bank.

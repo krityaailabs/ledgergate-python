@@ -23,3 +23,19 @@ class Account(BaseModel):
 
 class AccountList(BaseModel):
     accounts: list[AccountSummary] = Field(description="The customer's accounts")
+
+
+class Transaction(BaseModel):
+    transaction_id: str = Field(description="Transaction id, for example T-10023")
+    booked_on: str = Field(description="Booking date, ISO 8601 (YYYY-MM-DD)")
+    description: str = Field(description="What the payment was for")
+    amount: str = Field(description="Signed decimal string: negative leaves the account")
+    currency: str = Field(description="ISO 4217 currency code")
+    balance_after: str = Field(description="Account balance after this transaction")
+
+
+class TransactionPage(BaseModel):
+    transactions: list[Transaction] = Field(description="One page, newest first")
+    next_cursor: str | None = Field(
+        default=None, description="Pass this back as cursor for the next page; null on the last page"
+    )

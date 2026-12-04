@@ -3,11 +3,15 @@
 Run one section:  uv run pytest tests/test_labs.py -k s01
 """
 
+import asyncio
 import hashlib
 import json
 from pathlib import Path
 
 import pytest
+from mcp import Client
+
+from ledgergate.server import mcp
 
 LABS = Path(__file__).resolve().parent.parent / "labs"
 
@@ -30,3 +34,62 @@ def test_worksheet_answer(section: str, key: str) -> None:
     answer = answers.get(key)
     assert answer is not None, f"{section}: '{key}' is still empty in answers.json"
     assert _fingerprint(answer) == expected[key], f"{section}: '{key}' is not what the server returns"
+
+
+# --- Section 2 lab: paging in list_transactions -----------------------------------------
+# These call the real server in-process. At tag s02-start they fail by design.
+
+
+def _call(tool: str, args: dict):
+    async def run():
+        async with Client(mcp) as client:
+            return await client.call_tool(tool, args)
+
+    return asyncio.run(run())
+
+
+def _page(cursor=None, account_id="A-2001"):
+    args = {"account_id": account_id} | ({"cursor": cursor} if cursor else {})
+    result = _call("list_transactions", args)
+    assert not result.is_error, result.content
+    return result.structured_content
+
+
+def test_s02_first_page_has_ten_and_a_cursor() -> None:
+    page = _page()
+    assert len(page["transactions"]) == 10
+    assert isinstance(page["next_cursor"], str) and page["next_cursor"]
+
+
+def test_s02_pages_cover_every_transaction_once_newest_first() -> None:
+    seen, sizes, cursor = [], [], None
+    while True:
+        page = _page(cursor)
+        sizes.append(len(page["transactions"]))
+        seen += [t["transaction_id"] for t in page["transactions"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert sizes == [10, 10, 3]
+    assert len(seen) == len(set(seen)) == 23
+    assert seen == sorted(seen, reverse=True)
+
+
+def test_s02_pages_follow_the_limit() -> None:
+    sizes, cursor = [], None
+    while True:
+        args = {"account_id": "A-2001", "limit": 7} | ({"cursor": cursor} if cursor else {})
+        result = _call("list_transactions", args)
+        assert not result.is_error, result.content
+        sizes.append(len(result.structured_content["transactions"]))
+        cursor = result.structured_content["next_cursor"]
+        if cursor is None:
+            break
+    assert sizes == [7, 7, 7, 2]
+
+
+def test_s02_a_cursor_from_another_account_is_refused() -> None:
+    cursor = _page(account_id="A-2001")["next_cursor"]
+    result = _call("list_transactions", {"account_id": "A-2002", "cursor": cursor})
+    assert result.is_error
+    assert "This cursor is not valid for this account. Start again without a cursor." in result.content[0].text
