@@ -1,5 +1,8 @@
 """Transaction tools: an account's history, one page at a time."""
 
+import base64
+import binascii
+
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
@@ -10,6 +13,27 @@ from ledgergate.tools.accounts import READ_ONLY, UNKNOWN_ACCOUNT
 
 MAX_LIMIT = 50
 BAD_LIMIT = f"limit must be between 1 and {MAX_LIMIT}."
+BAD_CURSOR = "This cursor is not valid for this account. Start again without a cursor."
+
+
+def make_cursor(account_id: str, offset: int) -> str:
+    """Opaque to the client: where the next page starts. Not a secret, and not signed."""
+    return base64.urlsafe_b64encode(f"{account_id}:{offset}".encode()).decode().rstrip("=")
+
+
+def read_cursor(cursor: str, account_id: str, total: int) -> int:
+    """The offset a cursor points at, or a tool error if it was not made for this account.
+
+    A cursor this server made always points inside the list; anything else is refused the same way.
+    """
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        owner, _, offset = base64.urlsafe_b64decode(padded).decode().rpartition(":")
+        if owner != account_id or not offset.isdigit() or not 0 <= int(offset) < total:
+            raise ValueError
+        return int(offset)
+    except (ValueError, binascii.Error, UnicodeDecodeError):
+        raise ToolError(BAD_CURSOR) from None
 
 
 def register(mcp: MCPServer) -> list[str]:
@@ -27,7 +51,9 @@ def register(mcp: MCPServer) -> list[str]:
         if not 1 <= limit <= MAX_LIMIT:
             raise ToolError(BAD_LIMIT)
         rows = transactions_of(account_id)
-        # TODO(lab s02): read the cursor, return the next page, and set next_cursor.
-        return TransactionPage(transactions=rows[:limit], next_cursor=None)
+        start = read_cursor(cursor, account_id, len(rows)) if cursor else 0
+        end = start + limit
+        next_cursor = make_cursor(account_id, end) if end < len(rows) else None
+        return TransactionPage(transactions=rows[start:end], next_cursor=next_cursor)
 
     return [list_transactions.__name__]
