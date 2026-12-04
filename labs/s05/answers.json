@@ -1,7 +1,7 @@
 {
-  "cimd_supported": null,
-  "cimd_token_azp": null,
-  "dcr_registration_status": null,
-  "auto_route": null,
-  "mixup_response_iss": null
+  "cimd_supported": true,
+  "cimd_token_azp": "http://client-site/budget-helper.json",
+  "dcr_registration_status": 201,
+  "auto_route": "pre-registered",
+  "mixup_response_iss": "http://127.0.0.1:8180/realms/ledgergate"
 }

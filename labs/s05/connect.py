@@ -78,9 +78,13 @@ def issuer_problem(iss, recorded_issuer, advertised):
       recorded_issuer  the issuer recorded when the request was sent, from validated metadata
       advertised   authorization_response_iss_parameter_supported from that metadata
     """
-    # TODO(lab s05): return a reason when iss is not the recorded issuer (simple string comparison, nothing
-    # tidied first), and when iss is missing although the server advertises that it sends one.
-    # Until then this returns None: every response passes, even one from another authorization server.
+    if iss is None:
+        if advertised:
+            return "the authorization server sends iss, but this response has none"
+        return None
+    if iss != recorded_issuer:      # simple string comparison: no case folding, no slash or port tidying
+        return f"the authorization response names issuer {iss}, but the request went to {recorded_issuer}"
+    return None
 
 
 def choose_route(issuer, auth_server):
