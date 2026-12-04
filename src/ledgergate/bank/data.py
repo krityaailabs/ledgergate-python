@@ -3,12 +3,17 @@
 import json
 from importlib.resources import files
 
-from ledgergate.bank.models import AccountSummary
+from ledgergate.bank.models import Account, AccountSummary
 
 _RAW = json.loads(files("ledgergate.bank").joinpath("bank.json").read_text(encoding="utf-8"))
 
 CUSTOMERS: dict[str, dict] = {c["customer_id"]: c for c in _RAW["customers"]}
 ACCOUNTS: dict[str, dict] = {a["account_id"]: a for a in _RAW["accounts"]}
+
+
+def account(account_id: str) -> Account | None:
+    raw = ACCOUNTS.get(account_id)
+    return Account.model_validate(raw) if raw else None
 
 
 def accounts_of(customer_id: str) -> list[AccountSummary]:
