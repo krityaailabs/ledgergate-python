@@ -22,7 +22,11 @@ def register(mcp: MCPServer) -> list[str]:
     def list_accounts(
         customer_id: str = Field(description="Customer id, for example C-1001"),
     ) -> AccountList:
-        """List the accounts of one customer, with each account's type, currency and balance."""
+        """List one customer's accounts, with each account's type, currency and balance.
+
+        Use it first when you know the customer but not the account. Pass the customer id, for
+        example C-1001.
+        """
         if customer_id not in CUSTOMERS:
             raise ToolError(UNKNOWN_CUSTOMER.format(customer_id))
         return AccountList(accounts=accounts_of(customer_id))
@@ -31,7 +35,11 @@ def register(mcp: MCPServer) -> list[str]:
     def get_account(
         account_id: str = Field(description="Account id, for example A-2001"),
     ) -> Account:
-        """Get one account: its owner, type, currency, balance and whether it is open or frozen."""
+        """One account in full: owner, type, currency, balance, and whether it is open or frozen.
+
+        Use it when you have an account id and need its balance or status. Pass the account id,
+        for example A-2001.
+        """
         found = account(account_id)
         if found is None:
             raise ToolError(UNKNOWN_ACCOUNT.format(account_id))

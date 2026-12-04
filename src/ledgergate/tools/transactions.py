@@ -45,7 +45,11 @@ def register(mcp: MCPServer) -> list[str]:
             default=None, description="next_cursor from the previous page; leave out for the first"
         ),
     ) -> TransactionPage:
-        """List an account's transactions, newest first, one page at a time."""
+        """An account's transactions, newest first, one page at a time.
+
+        Use it when the customer asks what was paid in or out. Pass the account id. To read on, pass
+        the next_cursor from the previous page; it is null on the last page.
+        """
         if account(account_id) is None:
             raise ToolError(UNKNOWN_ACCOUNT.format(account_id))
         if not 1 <= limit <= MAX_LIMIT:

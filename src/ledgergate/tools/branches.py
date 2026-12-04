@@ -60,7 +60,10 @@ def register(mcp: MCPServer) -> list[str]:
     def get_branch_hours(
         branch: str = Field(description="Branch code, for example LG-001"),
     ) -> BranchHours:
-        """Look up the opening hours of one LedgerGate branch by its branch code."""
+        """Opening hours of one LedgerGate branch: weekday times and whether it opens on Saturday.
+
+        Use it when the customer asks when a branch is open. Pass the branch code, for example LG-001.
+        """
         return _find_branch(branch)
 
     @mcp.tool(
@@ -75,7 +78,10 @@ def register(mcp: MCPServer) -> list[str]:
         branch: str = Field(description="Branch code, for example LG-001"),
         topic: str = Field(description="What the customer wants to discuss"),
     ) -> Appointment | InputRequiredResult:
-        """Book an appointment at a LedgerGate branch. The user is asked to confirm first."""
+        """Book an appointment at a LedgerGate branch, about a topic the customer names.
+
+        The user is asked to confirm before anything is booked. Pass the branch code and the topic.
+        """
         _require_form_elicitation(ctx)
         hours = _find_branch(branch)
         if ctx.input_responses is None:
