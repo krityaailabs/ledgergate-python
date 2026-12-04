@@ -88,6 +88,13 @@ def signed_in_subject() -> str | None:
     return token.subject if token is not None else None
 
 
+def signed_in_client() -> str | None:
+    """The client the user signed in with (the token's "azp"), or None when the request carried no token.
+    Since Section 5 one user can reach LedgerGate through several clients."""
+    token = get_access_token()
+    return token.client_id if token is not None else None
+
+
 class BearerGuard:
     """Lets a request reach /mcp only with a valid access token, and answers every other one with a 401
     a client can act on: where to find our metadata, and, if a token was sent, that it was not accepted.
