@@ -16,7 +16,8 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     # Section 4: imports the lab realm (keycloak/ledgergate-realm.json) on the first start.
-    command: start-dev --import-realm
+    # Section 5: Client ID Metadata Documents are an experimental Keycloak feature, switched on here.
+    command: start-dev --import-realm --features=cimd
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?copy .env.example to .env first}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env first}
@@ -35,3 +36,12 @@ services:
       - ./inspector:/catalog:ro
     ports:
       - "127.0.0.1:6274:6274"
+
+  # Section 5: the website of Budget Helper, an MCP client the bank has never met. It serves the client's
+  # metadata document (client-site/budget-helper.json) at http://client-site/budget-helper.json, its client ID.
+  # Keycloak fetches it over the compose network; no port is opened on your machine.
+  client-site:
+    image: python:3.13.18-slim
+    command: python -m http.server 80 --directory /site
+    volumes:
+      - ./client-site:/site:ro

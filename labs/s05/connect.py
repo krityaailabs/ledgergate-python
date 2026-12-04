@@ -1,13 +1,14 @@
 """Lab s05 helper: reach LedgerGate through a client registered one of three ways.
 
     uv run python labs/s05/connect.py pre-registered     the bank's own client, set up in Keycloak by an admin
+    uv run python labs/s05/connect.py cimd               Budget Helper, known by the URL of its metadata document
 
 It does what an MCP client does and plays the browser too:
   1. read LedgerGate's metadata (RFC 9728) and its authorization server's metadata (RFC 8414), and see which
      registration routes that server offers;
   2. get a client ID by the route you chose;
   3. run the authorization code flow with PKCE (S256) and "resource" (RFC 8707), recording the issuer;
-  4. sign in as Dara with her test password;
+  4. sign in as Dara with her test password and, if Keycloak asks, answer its consent screen with Yes;
   5. check the authorization response: first its issuer (RFC 9207), then its state;
   6. swap the code for a token, and call tools/list on LedgerGate with it.
 Standard library only. LEDGERGATE_URL sets the server address (default http://localhost:8080).
@@ -24,14 +25,16 @@ import secrets
 import sys
 import urllib.error
 import urllib.request
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 USER = "dara"
 REDIRECT_URI = "http://127.0.0.1:8976/callback"     # in every client's registration; nothing listens there
 # Pre-registered client IDs, one per authorization server, keyed by its issuer (the spec's Authorization Server
 # Binding): never reuse a client ID with another authorization server.
 PRE_REGISTERED = {"http://localhost:8180/realms/ledgergate": "ledgergate-lab"}
-ROUTES = ("pre-registered",)
+# Budget Helper's metadata document. Its URL is its client ID (Client ID Metadata Documents).
+CIMD_CLIENT_ID = "http://client-site/budget-helper.json"
+ROUTES = ("pre-registered", "cimd")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -101,8 +104,15 @@ def discover(server_url):
     return resource, issuer, auth_server
 
 
+def page_lines(page):
+    """The visible lines of the consent screen's title and list, as a user would read them."""
+    parts = re.findall(r'id="kc-page-title">(.*?)</h1>|<li(?:\s[^>]*)?>(.*?)</li>', page, re.DOTALL)
+    texts = [re.sub(r"<[^>]+>", " ", a or b) for a, b in parts]
+    return [" ".join(html.unescape(t).split()) for t in texts if t.strip()]
+
+
 def sign_in(auth_url, cookies):
-    """The login form. Returns the redirect to the client."""
+    """The login form, then the consent screen if Keycloak shows one. Returns the redirect to the client."""
     status, headers, page = call(auth_url)
     form = re.search(r'<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"', page)
     if form is None:                 # Keycloak shows an error page or redirects with an error instead
@@ -118,7 +128,20 @@ def sign_in(auth_url, cookies):
                               {"username": USER, "password": f"{USER}-local-only"}, {"Cookie": "; ".join(cookies)})
     if status != 302:
         sys.exit(f"Sign-in failed for {USER} (HTTP {status})")
-    return headers["Location"]
+    location = urljoin(auth_url, headers["Location"])
+    if "/login-actions/required-action" in location:            # Keycloak asks the user to consent
+        status, _, page = call(location, headers={"Cookie": "; ".join(cookies)})
+        print("Consent screen: " + " | ".join(page_lines(page)) + "  -> Yes")
+        form = re.search(r'<form[^>]*action="([^"]+)"[^>]*method="POST"', page)
+        code = re.search(r'name="code" value="([^"]*)"', page)
+        if form is None or code is None:
+            sys.exit(f"Unexpected consent page (HTTP {status})")
+        status, headers, _ = call(urljoin(auth_url, html.unescape(form.group(1))),
+                                  {"code": code.group(1), "accept": "Yes"}, {"Cookie": "; ".join(cookies)})
+        if status != 302:
+            sys.exit(f"Consent failed (HTTP {status})")
+        location = headers["Location"]
+    return location
 
 
 def claims(token):
@@ -151,9 +174,14 @@ def main(route):
     scope = " ".join(resource.get("scopes_supported", []))
     # 2. A client ID, by the route asked for.
     print(f"Route: {route}")
-    if issuer not in PRE_REGISTERED:
-        sys.exit(f"No pre-registered client ID for {issuer}; never reuse one from another server")
-    client_id = PRE_REGISTERED[issuer]
+    if route == "pre-registered":
+        if issuer not in PRE_REGISTERED:
+            sys.exit(f"No pre-registered client ID for {issuer}; never reuse one from another server")
+        client_id = PRE_REGISTERED[issuer]
+    else:
+        if auth_server.get("client_id_metadata_document_supported") is not True:
+            sys.exit(f"{issuer} does not say it supports Client ID Metadata Documents")
+        client_id = CIMD_CLIENT_ID
     print(f"client_id: {client_id}")
     # 3. The authorization request. The issuer is recorded with the PKCE verifier and the state.
     verifier = secrets.token_urlsafe(48)
@@ -163,7 +191,7 @@ def main(route):
              "state": flow["state"], "code_challenge": challenge, "code_challenge_method": "S256",
              "resource": resource["resource"]}
     endpoint = auth_server["authorization_endpoint"]
-    # 4. The user signs in.
+    # 4. The user signs in (and consents, for a client the bank has not set up itself).
     location = sign_in(endpoint + "?" + urlencode(query), [])
     callback = {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}
     # 5. Check the response before using anything in it: its issuer first, then its state.
@@ -191,5 +219,5 @@ def main(route):
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)     # printed lines stay in order with errors, also in a pipe
     if len(sys.argv) != 2 or sys.argv[1] not in ROUTES:
-        sys.exit("usage: connect.py pre-registered")
+        sys.exit("usage: connect.py pre-registered|cimd")
     main(sys.argv[1])
