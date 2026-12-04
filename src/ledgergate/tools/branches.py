@@ -5,20 +5,16 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 from mcp.types import (
     INVALID_PARAMS,
-    MISSING_REQUIRED_CLIENT_CAPABILITY,
-    ClientCapabilities,
-    ElicitationCapability,
     ElicitRequest,
     ElicitRequestFormParams,
     ElicitResult,
-    FormElicitationCapability,
     InputRequiredResult,
-    MissingRequiredClientCapabilityErrorData,
     ToolAnnotations,
 )
 from pydantic import BaseModel, Field
 
 from ledgergate.bank.branches import BRANCHES, BranchHours
+from ledgergate.tools.forms import require_form_elicitation
 
 
 class Appointment(BaseModel):
@@ -33,21 +29,6 @@ def _find_branch(branch_code: str) -> BranchHours:
         known = ", ".join(sorted(BRANCHES))
         raise ToolError(f"Unknown branch code {branch_code!r}. Known codes: {known}.")
     return branch
-
-
-def _require_form_elicitation(ctx: Context) -> None:
-    """Refuse to ask the user anything unless the client said it can show a form."""
-    capabilities = ctx.client_capabilities
-    elicitation = capabilities.elicitation if capabilities is not None else None
-    if elicitation is not None and (elicitation.form is not None or elicitation.url is None):
-        return
-    required = ClientCapabilities(elicitation=ElicitationCapability(form=FormElicitationCapability()))
-    data = MissingRequiredClientCapabilityErrorData(required_capabilities=required)
-    raise MCPError(
-        code=MISSING_REQUIRED_CLIENT_CAPABILITY,
-        message="book_branch_appointment needs a client that supports form elicitation",
-        data=data.model_dump(by_alias=True, mode="json", exclude_none=True),
-    )
 
 
 def register(mcp: MCPServer) -> list[str]:
@@ -82,7 +63,7 @@ def register(mcp: MCPServer) -> list[str]:
 
         The user is asked to confirm before anything is booked. Pass the branch code and the topic.
         """
-        _require_form_elicitation(ctx)
+        require_form_elicitation(ctx, "book_branch_appointment")
         hours = _find_branch(branch)
         if ctx.input_responses is None:
             question = ElicitRequest(

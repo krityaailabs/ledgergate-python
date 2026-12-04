@@ -20,13 +20,16 @@ SERVER_VERSION = "0.1.0"
 TOOLS_LIST_TTL_MS = 300_000
 
 
-def _request_state_security() -> RequestStateSecurity | None:
+def _request_state_security() -> RequestStateSecurity:
     """Every copy of the server must share this key, or a retry that reaches another copy fails.
 
-    Without the variable the SDK makes a random key per process, which is fine for one copy.
+    Without the variable the key is random per process, which is fine for one copy.
     """
     secret = os.environ.get("LEDGERGATE_REQUEST_STATE_SECRET", "")
-    return RequestStateSecurity(keys=[secret.encode()]) if secret else None
+    ttl = float(os.environ.get("LEDGERGATE_REQUEST_STATE_TTL_SECONDS", "120"))   # a short expiry
+    if secret:
+        return RequestStateSecurity(keys=[secret.encode()], ttl=ttl)
+    return RequestStateSecurity.ephemeral(ttl=ttl)
 
 
 def _allowed_hosts() -> list[str]:

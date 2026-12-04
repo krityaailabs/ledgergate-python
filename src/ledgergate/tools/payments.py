@@ -3,18 +3,28 @@
 import hashlib
 import json
 import re
+import secrets
 import threading
 from decimal import Decimal
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.shared.exceptions import MCPError
+from mcp.types import (
+    INVALID_PARAMS,
+    ElicitRequest,
+    ElicitRequestFormParams,
+    ElicitResult,
+    InputRequiredResult,
+    ToolAnnotations,
+)
 from pydantic import Field
 
 from ledgergate.bank.data import ACCOUNTS, CUSTOMERS
 from ledgergate.bank.ledger import post_payment
 from ledgergate.bank.models import Payment
 from ledgergate.tools.accounts import UNKNOWN_ACCOUNT, UNKNOWN_CUSTOMER
+from ledgergate.tools.forms import require_form_elicitation
 
 NOT_THEIRS = "Account '{}' does not belong to customer '{}'."
 SAME_ACCOUNT = "The two accounts must be different."
@@ -108,6 +118,36 @@ def execute(args: dict, digest: str) -> Payment:
         balance_after=balance))
 
 
+def ask_to_confirm(args: dict, digest: str) -> InputRequiredResult:
+    """Round one: the question for the user, and a state that names the caller and this exact request."""
+    acc = ACCOUNTS[args["from_account_id"]]
+    question = ElicitRequest(params=ElicitRequestFormParams(
+        message=(f"Pay {args['amount']} {acc['currency']} from {args['from_account_id']} to "
+                 f"{args['to_account_id']}, reference \"{args['reference']}\"?"),
+        requested_schema={"type": "object",
+                          "properties": {"confirm": {"type": "boolean", "title": "Confirm the payment"}},
+                          "required": ["confirm"]},
+    ))
+    state = {"kind": "payment", "nonce": secrets.token_hex(16), "caller": args["customer_id"],
+             "digest": digest}
+    # The SDK seals this (integrity, and the 120-second expiry); we check what it says on the retry.
+    return InputRequiredResult(input_requests={"confirm": question},
+                               request_state=json.dumps(state, separators=(",", ":")))
+
+
+def read_state(raw: str | None, args: dict, digest: str) -> str:
+    """Round two: the state must be ours, for this caller and this exact request. Returns its nonce."""
+    try:
+        state = json.loads(raw or "")
+        ok = (state.get("kind") == "payment" and state.get("caller") == args["customer_id"]
+              and state.get("digest") == digest and isinstance(state.get("nonce"), str))
+    except (ValueError, AttributeError):
+        ok = False
+    if not ok:
+        raise MCPError(code=INVALID_PARAMS, message="Invalid or expired requestState")
+    return state["nonce"]
+
+
 def register(mcp: MCPServer) -> list[str]:
     @mcp.tool(
         title="Make a payment",
@@ -116,8 +156,10 @@ def register(mcp: MCPServer) -> list[str]:
         annotations=ToolAnnotations(
             read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False
         ),
+        structured_output=True,
     )
-    def make_payment(
+    async def make_payment(
+        ctx: Context,
         customer_id: str = Field(description="The customer making the payment, for example C-1004"),
         from_account_id: str = Field(description="Account the money leaves; it must be the customer's"),
         to_account_id: str = Field(description="Account the money arrives in"),
@@ -126,8 +168,8 @@ def register(mcp: MCPServer) -> list[str]:
         idempotency_key: str = Field(
             description="Unique per payment, 8 to 64 letters, digits or dashes; reuse it to retry safely"
         ),
-    ) -> Payment:
-        """Move money from one of the customer's accounts to another account.
+    ) -> Payment | InputRequiredResult:
+        """Move money from one of the customer's accounts to another account, after the user confirms.
 
         Use it only when the customer has asked to pay. Pass the same idempotency_key when you retry
         the same payment, and it is made once.
@@ -136,10 +178,33 @@ def register(mcp: MCPServer) -> list[str]:
                 "to_account_id": to_account_id, "amount": amount, "reference": reference,
                 "idempotency_key": idempotency_key}
         digest = request_digest(args)
+        if ctx.input_responses is None:
+            # Round one, or a client asking again after a lost reply: the idempotency key answers.
+            earlier = earlier_result(args, digest)
+            if earlier is not None:
+                return earlier
+            check_payment(args)
+            check_key_unused(args)
+            require_form_elicitation(ctx, "make_payment")
+            return ask_to_confirm(args, digest)
+        # Round two: the answer is only as good as the state it came with.
+        nonce = read_state(ctx.request_state, args, digest)
+        # TODO(lab s03): a confirmation is single-use. Refuse this nonce if it was used before
+        # (the same error as read_state), and record it as used.
+        _ = nonce
+        answer = ctx.input_responses.get("confirm")
+        confirmed = (isinstance(answer, ElicitResult) and answer.action == "accept"
+                     and bool((answer.content or {}).get("confirm")))
         with _DONE_LOCK:
             earlier = earlier_result(args, digest)
             if earlier is not None:
                 return earlier
+            if not confirmed:
+                return remember(args, digest, Payment(
+                    payment_id=None, status="cancelled", from_account_id=from_account_id,
+                    to_account_id=to_account_id, amount=amount,
+                    currency=ACCOUNTS[from_account_id]["currency"], reference=reference,
+                    balance_after=None))
             return execute(args, digest)
 
     return [make_payment.__name__]

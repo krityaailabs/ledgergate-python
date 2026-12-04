@@ -7,8 +7,8 @@ from ledgergate.server import app
 
 
 def test_health_route() -> None:
-    with TestClient(app, base_url="http://localhost:8080") as client:
-        response = client.get("/healthz")
+    # No "with": the health route needs no MCP session manager, which can start only once per process.
+    response = TestClient(app, base_url="http://localhost:8080").get("/healthz")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "server": "ledgergate", "version": "0.1.0"}
 

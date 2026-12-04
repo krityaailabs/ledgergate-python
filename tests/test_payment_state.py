@@ -1,0 +1,39 @@
+"""Our own check of a payment's requestState, apart from the SDK's.
+
+The Python SDK also binds the arguments into the state it seals, so over HTTP a confirmation reused
+for a different request is refused before our check runs. These tests call our check directly, so
+they fail if it stops comparing the caller or the request digest.
+"""
+
+import json
+
+import pytest
+from mcp.shared.exceptions import MCPError
+from mcp.types import INVALID_PARAMS
+
+from ledgergate.tools.payments import read_state, request_digest
+
+ARGS = {"customer_id": "C-1004", "from_account_id": "A-2006", "to_account_id": "A-2007",
+        "amount": "5.00", "reference": "state test", "idempotency_key": "state-test-0001"}
+
+
+def state(**changes: str) -> str:
+    body = {"kind": "payment", "nonce": "n1", "caller": "C-1004", "digest": request_digest(ARGS)}
+    return json.dumps(body | changes)
+
+
+def test_a_state_for_this_caller_and_request_is_accepted() -> None:
+    assert read_state(state(), ARGS, request_digest(ARGS)) == "n1"
+
+
+@pytest.mark.parametrize("raw", [
+    state(digest=request_digest(ARGS | {"amount": "500.00"})),   # confirmed a different request
+    state(caller="C-1001"),                                        # confirmed by another customer
+    state(kind="booking"),                                         # not a payment's state
+    "not json", None,
+])
+def test_any_other_state_is_refused(raw: str | None) -> None:
+    with pytest.raises(MCPError) as refused:
+        read_state(raw, ARGS, request_digest(ARGS))
+    assert refused.value.error.code == INVALID_PARAMS
+    assert refused.value.error.message == "Invalid or expired requestState"

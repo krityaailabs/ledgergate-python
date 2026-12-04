@@ -1,0 +1,37 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "make_payment",
+    "arguments": {
+      "customer_id": "C-1004",
+      "from_account_id": "A-2006",
+      "to_account_id": "A-2007",
+      "amount": "25.00",
+      "reference": "Savings top-up",
+      "idempotency_key": "pay-0001-lab"
+    },
+    "inputResponses": {
+      "confirm": {
+        "action": "accept",
+        "content": {
+          "confirm": true
+        }
+      }
+    },
+    "requestState": "PASTE_REQUEST_STATE_HERE",
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "curl-lab",
+        "version": "1.0.0"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {
+        "elicitation": {
+          "form": {}
+        }
+      }
+    }
+  }
+}

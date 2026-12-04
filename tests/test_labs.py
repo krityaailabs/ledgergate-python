@@ -6,12 +6,14 @@ Run one section:  uv run pytest tests/test_labs.py -k s01
 import asyncio
 import hashlib
 import json
+import uuid
 from pathlib import Path
 
 import pytest
 from mcp import Client
+from starlette.testclient import TestClient
 
-from ledgergate.server import mcp
+from ledgergate.server import app, mcp
 
 LABS = Path(__file__).resolve().parent.parent / "labs"
 
@@ -93,3 +95,53 @@ def test_s02_a_cursor_from_another_account_is_refused() -> None:
     result = _call("list_transactions", {"account_id": "A-2002", "cursor": cursor})
     assert result.is_error
     assert "This cursor is not valid for this account. Start again without a cursor." in result.content[0].text
+
+
+# --- Section 3 lab: a payment confirmation is single-use ---------------------------------
+# These send JSON-RPC over HTTP to the app in-process, the same requests curl sends in the lab.
+
+HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+           "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "make_payment"}
+META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "lab-check", "version": "1.0.0"},
+        "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}}
+
+
+@pytest.fixture(scope="session")
+def lab_http():
+    """One client for the whole run: the app's session manager can start only once per process."""
+    with TestClient(app, base_url="http://localhost:8080") as http:
+        yield http
+
+
+def _pay(http, key, extra=None):
+    params = {"name": "make_payment", "_meta": META,
+              "arguments": {"customer_id": "C-1004", "from_account_id": "A-2006", "to_account_id": "A-2007",
+                            "amount": "1.00", "reference": "Lab check", "idempotency_key": key}}
+    params.update(extra or {})
+    reply = http.post("/mcp", headers=HEADERS,
+                      json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params})
+    return reply.json()
+
+
+def _confirm(state):
+    return {"inputResponses": {"confirm": {"action": "accept", "content": {"confirm": True}}},
+            "requestState": state}
+
+
+def test_s03_a_confirmation_works_once(lab_http) -> None:
+    key = f"lab-{uuid.uuid4().hex[:10]}"
+    state = _pay(lab_http, key)["result"]["requestState"]
+    done = _pay(lab_http, key, _confirm(state))
+    assert done["result"]["structuredContent"]["status"] == "completed"
+    again = _pay(lab_http, key, _confirm(state))      # the same confirmation, sent again
+    assert "error" in again, f"the same confirmation was accepted a second time: {again}"
+    assert again["error"]["code"] == -32602
+
+
+def test_s03_the_same_key_pays_once(lab_http) -> None:
+    key = f"lab-{uuid.uuid4().hex[:10]}"
+    state = _pay(lab_http, key)["result"]["requestState"]
+    done = _pay(lab_http, key, _confirm(state))["result"]["structuredContent"]
+    repeat = _pay(lab_http, key)["result"]["structuredContent"]                # a client retry
+    assert repeat["payment_id"] == done["payment_id"]
