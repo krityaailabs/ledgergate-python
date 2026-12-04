@@ -12,6 +12,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 from mcp.types import (
     INVALID_PARAMS,
+    INVALID_REQUEST,
     ElicitRequest,
     ElicitRequestFormParams,
     ElicitResult,
@@ -20,6 +21,7 @@ from mcp.types import (
 )
 from pydantic import Field
 
+from ledgergate.auth import signed_in_subject
 from ledgergate.bank.data import ACCOUNTS, CUSTOMERS
 from ledgergate.bank.ledger import post_payment
 from ledgergate.bank.models import Payment
@@ -119,7 +121,7 @@ def execute(args: dict, digest: str) -> Payment:
         balance_after=balance))
 
 
-def ask_to_confirm(args: dict, digest: str) -> InputRequiredResult:
+def ask_to_confirm(args: dict, digest: str, caller: str) -> InputRequiredResult:
     """Round one: the question for the user, and a state that names the caller and this exact request."""
     acc = ACCOUNTS[args["from_account_id"]]
     question = ElicitRequest(params=ElicitRequestFormParams(
@@ -129,18 +131,17 @@ def ask_to_confirm(args: dict, digest: str) -> InputRequiredResult:
                           "properties": {"confirm": {"type": "boolean", "title": "Confirm the payment"}},
                           "required": ["confirm"]},
     ))
-    state = {"kind": "payment", "nonce": secrets.token_hex(16), "caller": args["customer_id"],
-             "digest": digest}
+    state = {"kind": "payment", "nonce": secrets.token_hex(16), "caller": caller, "digest": digest}
     # The SDK seals this (integrity, and the 120-second expiry); we check what it says on the retry.
     return InputRequiredResult(input_requests={"confirm": question},
                                request_state=json.dumps(state, separators=(",", ":")))
 
 
-def read_state(raw: str | None, args: dict, digest: str) -> str:
+def read_state(raw: str | None, digest: str, caller: str) -> str:
     """Round two: the state must be ours, for this caller and this exact request. Returns its nonce."""
     try:
         state = json.loads(raw or "")
-        ok = (state.get("kind") == "payment" and state.get("caller") == args["customer_id"]
+        ok = (state.get("kind") == "payment" and state.get("caller") == caller
               and state.get("digest") == digest and isinstance(state.get("nonce"), str))
     except (ValueError, AttributeError):
         ok = False
@@ -175,10 +176,14 @@ def register(mcp: MCPServer) -> list[str]:
         Use it only when the customer has asked to pay. Pass the same idempotency_key when you retry
         the same payment, and it is made once.
         """
+        # customer_id is not yet tied to the signed-in user: that is authorization, a later step.
         args = {"customer_id": customer_id, "from_account_id": from_account_id,
                 "to_account_id": to_account_id, "amount": amount, "reference": reference,
                 "idempotency_key": idempotency_key}
         digest = request_digest(args)
+        caller = signed_in_subject()        # who signed in: the "sub" of the access token
+        if caller is None:                  # cannot happen over HTTP: /mcp refuses a request without a token
+            raise MCPError(code=INVALID_REQUEST, message="make_payment needs a signed-in user")
         if ctx.input_responses is None:
             # Round one, or a client asking again after a lost reply: the idempotency key answers.
             earlier = earlier_result(args, digest)
@@ -187,9 +192,9 @@ def register(mcp: MCPServer) -> list[str]:
             check_payment(args)
             check_key_unused(args)
             require_form_elicitation(ctx, "make_payment")
-            return ask_to_confirm(args, digest)
+            return ask_to_confirm(args, digest, caller)
         # Round two: the answer is only as good as the state it came with.
-        nonce = read_state(ctx.request_state, args, digest)
+        nonce = read_state(ctx.request_state, digest, caller)
         with _DONE_LOCK:                    # a confirmation is single-use
             if nonce in _USED:
                 raise MCPError(code=INVALID_PARAMS, message="Invalid or expired requestState")

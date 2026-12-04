@@ -6,15 +6,24 @@ services:
     build: .
     environment:
       LEDGERGATE_REQUEST_STATE_SECRET: ${LEDGERGATE_REQUEST_STATE_SECRET:?copy .env.example to .env first}
+      # Section 4: who issues LedgerGate's tokens, LedgerGate's own address, and where Keycloak's keys are.
+      LEDGERGATE_AUTH_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/ledgergate
+      LEDGERGATE_RESOURCE_URL: http://localhost:${LEDGERGATE_PORT:-8080}/mcp
+      LEDGERGATE_JWKS_URL: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/certs
     ports:
       - "127.0.0.1:${LEDGERGATE_PORT:-8080}:8080"
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    command: start-dev
+    # Section 4: imports the lab realm (keycloak/ledgergate-realm.json) on the first start.
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?copy .env.example to .env first}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env first}
+      # The realm puts this address in the audience of LedgerGate's tokens.
+      LEDGERGATE_RESOURCE_URL: http://localhost:${LEDGERGATE_PORT:-8080}/mcp
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
 

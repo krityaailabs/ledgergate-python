@@ -1,0 +1,256 @@
+{
+  "realm": "ledgergate",
+  "displayName": "LedgerGate (synthetic bank, lab only)",
+  "enabled": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 300,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "The user's subject (sub) in every access token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ledgergate",
+      "description": "Access to LedgerGate: puts LedgerGate in the token's audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "LedgerGate audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${LEDGERGATE_RESOURCE_URL:http://localhost:8080/mcp}",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "customer id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "customer_id",
+            "claim.name": "customer_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "rewards",
+      "description": "Access to the bank's Rewards MCP server (another server; its tokens must not work at LedgerGate)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "Rewards audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:8090/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ledgergate-lab",
+      "name": "LedgerGate lab client (tests, lab helper, Inspector)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://127.0.0.1:8976/callback",
+        "http://localhost:6274/oauth/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "ledgergate",
+        "rewards"
+      ]
+    },
+    {
+      "clientId": "ledgergate-short-lived",
+      "name": "Contract tests only: access tokens live 1 second",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://127.0.0.1:8976/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+",
+        "access.token.lifespan": "1"
+      },
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "ledgergate",
+        "rewards"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "0d000000-0000-4000-8000-000000001001",
+      "username": "ada",
+      "enabled": true,
+      "firstName": "Ada",
+      "lastName": "Okafor",
+      "email": "ada@customers.ledgergate.test",
+      "emailVerified": true,
+      "attributes": {
+        "customer_id": [
+          "C-1001"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ada-local-only",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000001002",
+      "username": "bram",
+      "enabled": true,
+      "firstName": "Bram",
+      "lastName": "Visser",
+      "email": "bram@customers.ledgergate.test",
+      "emailVerified": true,
+      "attributes": {
+        "customer_id": [
+          "C-1002"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bram-local-only",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000001003",
+      "username": "chen",
+      "enabled": true,
+      "firstName": "Chen",
+      "lastName": "Liu",
+      "email": "chen@customers.ledgergate.test",
+      "emailVerified": true,
+      "attributes": {
+        "customer_id": [
+          "C-1003"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "chen-local-only",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000001004",
+      "username": "dara",
+      "enabled": true,
+      "firstName": "Dara",
+      "lastName": "Mensah",
+      "email": "dara@customers.ledgergate.test",
+      "emailVerified": true,
+      "attributes": {
+        "customer_id": [
+          "C-1004"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dara-local-only",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"Username\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"Email\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"First name\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"Last name\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"customer_id\",\"displayName\":\"Bank customer id\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[]}"
+          ]
+        }
+      }
+    ]
+  }
+}

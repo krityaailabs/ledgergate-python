@@ -1,17 +1,19 @@
 """LedgerGate: the MCP server of a fictional retail bank.
 
-This file only wires things together: the server, its tools, the health route and the protocol guard.
+This file only wires things together: the server, its tools, the health route, sign-in and the protocol guard.
 The tools live in ledgergate/tools/, one module per area; the bank's data and types in ledgergate/bank/.
 """
 
 import os
 
 from mcp.server import CacheHint, MCPServer
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.request_state import RequestStateSecurity
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from ledgergate import auth
 from ledgergate.modern_only import ModernOnly
 from ledgergate.tools import accounts, branches, payments, transactions
 
@@ -48,6 +50,10 @@ mcp = MCPServer(
     instructions="Preview server for a fictional retail bank. All data is synthetic.",
     cache_hints={"tools/list": CacheHint(ttl_ms=TOOLS_LIST_TTL_MS, scope="public")},
     request_state_security=_request_state_security(),
+    # Every call to /mcp needs an access token from Keycloak; the verifier checks it before any tool runs.
+    auth=AuthSettings(issuer_url=auth.ISSUER, resource_server_url=auth.RESOURCE,
+                      validate_token_resource=False),       # our verifier owns every check
+    token_verifier=auth.JwtVerifier(auth.ISSUER, auth.RESOURCE, auth.JWKS_URL),
 )
 
 TOOL_NAMES = [

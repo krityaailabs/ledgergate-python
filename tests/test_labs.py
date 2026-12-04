@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 from mcp import Client
-from starlette.testclient import TestClient
+from tokens import mint
 
-from ledgergate.server import app, mcp
+from ledgergate.server import mcp
 
 LABS = Path(__file__).resolve().parent.parent / "labs"
 
@@ -98,7 +98,8 @@ def test_s02_a_cursor_from_another_account_is_refused() -> None:
 
 
 # --- Section 3 lab: a payment confirmation is single-use ---------------------------------
-# These send JSON-RPC over HTTP to the app in-process, the same requests curl sends in the lab.
+# These send JSON-RPC over HTTP to the app in-process, the same requests curl sends in the lab, with a
+# test token (tests/tokens.py) since Section 4. The client is lab_http in tests/conftest.py.
 
 HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
            "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "make_payment"}
@@ -107,19 +108,12 @@ META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}}
 
 
-@pytest.fixture(scope="session")
-def lab_http():
-    """One client for the whole run: the app's session manager can start only once per process."""
-    with TestClient(app, base_url="http://localhost:8080") as http:
-        yield http
-
-
 def _pay(http, key, extra=None):
     params = {"name": "make_payment", "_meta": META,
               "arguments": {"customer_id": "C-1004", "from_account_id": "A-2006", "to_account_id": "A-2007",
                             "amount": "1.00", "reference": "Lab check", "idempotency_key": key}}
     params.update(extra or {})
-    reply = http.post("/mcp", headers=HEADERS,
+    reply = http.post("/mcp", headers=HEADERS | {"Authorization": f"Bearer {mint()}"},
                       json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params})
     return reply.json()
 
