@@ -139,3 +139,31 @@ def test_s03_the_same_key_pays_once(lab_http) -> None:
     done = _pay(lab_http, key, _confirm(state))["result"]["structuredContent"]
     repeat = _pay(lab_http, key)["result"]["structuredContent"]                # a client retry
     assert repeat["payment_id"] == done["payment_id"]
+
+
+# --- Section 4 lab: LedgerGate refuses a token issued for another server ---------------------------
+# A token exactly like LedgerGate's (same signer, issuer, user and expiry) but for the bank's Rewards server.
+# At tag s04-start the first test fails by design.
+
+TOOLS_LIST = {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {"_meta": META}}
+
+
+def _tools_list(http, token):
+    headers = HEADERS | {"Mcp-Method": "tools/list", "Authorization": f"Bearer {token}"}
+    headers.pop("Mcp-Name")
+    return http.post("/mcp", headers=headers, json=TOOLS_LIST)
+
+
+def test_s04_a_token_for_another_server_is_refused(lab_http) -> None:
+    reply = _tools_list(lab_http, mint(aud="http://localhost:8090/mcp"))
+    assert reply.status_code == 401, "a token issued for the Rewards server was accepted"
+    assert 'error="invalid_token"' in reply.headers["www-authenticate"]
+
+
+def test_s04_a_token_for_ledgergate_is_accepted(lab_http) -> None:
+    assert _tools_list(lab_http, mint()).status_code == 200
+
+
+def test_s04_a_token_for_several_servers_including_ledgergate_is_accepted(lab_http) -> None:
+    both = ["http://localhost:8090/mcp", "http://localhost:8080/mcp"]      # "aud" may be a list
+    assert _tools_list(lab_http, mint(aud=both)).status_code == 200

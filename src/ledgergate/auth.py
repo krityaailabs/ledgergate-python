@@ -6,11 +6,16 @@ LedgerGate checks the signature with the public keys Keycloak publishes (the JWK
 
 import logging
 import os
+from urllib.parse import urlsplit
 
 import anyio
 import jwt
-from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.middleware.auth_context import auth_context_var, get_access_token
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
+from starlette.authentication import AuthCredentials
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 log = logging.getLogger("ledgergate.auth")
 
@@ -26,6 +31,20 @@ class KeysUnavailable(Exception):
     """Keycloak's key set could not be fetched. The token may be fine: this is our failure, not the client's."""
 
 CLOCK_SKEW_SECONDS = 10      # the same on both tracks
+SCOPES = ["ledgergate"]      # asking for this scope puts LedgerGate in the token's audience (Keycloak realm)
+
+
+def metadata_url(resource: str) -> str:
+    """RFC 9728 3.1: the well-known string goes between the host and the path of our address."""
+    parts = urlsplit(resource)
+    return f"{parts.scheme}://{parts.netloc}/.well-known/oauth-protected-resource{parts.path.rstrip('/')}"
+
+
+METADATA_URL = metadata_url(RESOURCE)
+INVALID_TOKEN = "Invalid or expired access token"   # one text for every refused token; the reason is logged
+# When Keycloak's keys cannot be fetched: 503, no challenge (the token is not at fault). Same bytes on both tracks.
+UNAVAILABLE = (b'{"error":"temporarily_unavailable","error_description":'
+               b'"The keys to check access tokens cannot be fetched. Try again later."}')
 
 
 class JwtVerifier:
@@ -68,3 +87,51 @@ def signed_in_subject() -> str | None:
     """The "sub" of the token on the current request, or None when the request carried no token."""
     token = get_access_token()
     return token.subject if token is not None else None
+
+
+class BearerGuard:
+    """Lets a request reach /mcp only with a valid access token, and answers every other one with a 401
+    a client can act on: where to find our metadata, and, if a token was sent, that it was not accepted.
+
+    The SDK has a guard too, but it cannot tell a missing token from a bad one, and it says
+    error="invalid_token" for both. RFC 6750 3.1: a request with no token gets no error code.
+    """
+
+    def __init__(self, app: ASGIApp, verifier: JwtVerifier, path: str = "/mcp") -> None:
+        self.app = app
+        self.verifier = verifier
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] != self.path:
+            await self.app(scope, receive, send)
+            return
+        scheme, _, token = Headers(scope=scope).get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer":
+            await self.refuse(send, f'Bearer resource_metadata="{METADATA_URL}"')
+            return
+        try:
+            access = await self.verifier.verify_token(token.strip())
+        except KeysUnavailable:          # our failure, not the client's: do not send it back to sign in
+            await send({"type": "http.response.start", "status": 503, "headers": [
+                (b"content-type", b"application/json"), (b"retry-after", b"30"),
+                (b"content-length", str(len(UNAVAILABLE)).encode())]})
+            await send({"type": "http.response.body", "body": UNAVAILABLE})
+            return
+        if access is None:
+            await self.refuse(send, f'Bearer error="invalid_token", error_description="{INVALID_TOKEN}", '
+                                    f'resource_metadata="{METADATA_URL}"')
+            return
+        user = AuthenticatedUser(access)
+        scope["user"], scope["auth"] = user, AuthCredentials(access.scopes)
+        signed_in = auth_context_var.set(user)        # what get_access_token() and the SDK read
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            auth_context_var.reset(signed_in)
+
+    @staticmethod
+    async def refuse(send: Send, challenge: str) -> None:
+        await send({"type": "http.response.start", "status": 401,
+                    "headers": [(b"www-authenticate", challenge.encode()), (b"content-length", b"0")]})
+        await send({"type": "http.response.body", "body": b""})

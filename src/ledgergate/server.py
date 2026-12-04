@@ -7,9 +7,10 @@ The tools live in ledgergate/tools/, one module per area; the bank's data and ty
 import os
 
 from mcp.server import CacheHint, MCPServer
-from mcp.server.auth.settings import AuthSettings
+from mcp.server.auth.routes import create_protected_resource_routes
 from mcp.server.request_state import RequestStateSecurity
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyHttpUrl
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -50,10 +51,6 @@ mcp = MCPServer(
     instructions="Preview server for a fictional retail bank. All data is synthetic.",
     cache_hints={"tools/list": CacheHint(ttl_ms=TOOLS_LIST_TTL_MS, scope="public")},
     request_state_security=_request_state_security(),
-    # Every call to /mcp needs an access token from Keycloak; the verifier checks it before any tool runs.
-    auth=AuthSettings(issuer_url=auth.ISSUER, resource_server_url=auth.RESOURCE,
-                      validate_token_resource=False),       # our verifier owns every check
-    token_verifier=auth.JwtVerifier(auth.ISSUER, auth.RESOURCE, auth.JWKS_URL),
 )
 
 TOOL_NAMES = [
@@ -72,3 +69,9 @@ app = mcp.streamable_http_app(
     transport_security=TransportSecuritySettings(allowed_hosts=_allowed_hosts()),
 )
 app.add_middleware(ModernOnly, tool_names=TOOL_NAMES)
+# Every call to /mcp needs an access token from Keycloak, checked before anything else (added last: runs first).
+app.add_middleware(auth.BearerGuard, verifier=auth.JwtVerifier(auth.ISSUER, auth.RESOURCE, auth.JWKS_URL))
+# RFC 9728: where a client learns who issues our tokens. No token needed to read it.
+app.router.routes.extend(create_protected_resource_routes(
+    resource_url=AnyHttpUrl(auth.RESOURCE), authorization_servers=[AnyHttpUrl(auth.ISSUER)],
+    scopes_supported=auth.SCOPES, resource_name="LedgerGate"))

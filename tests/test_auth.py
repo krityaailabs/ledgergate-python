@@ -107,3 +107,50 @@ def test_a_confirmation_from_another_signed_in_user_is_refused(lab_http) -> None
     reply = pay(lab_http, mint(sub=ADA), answer)                      # Ada sends Dara's confirmation
     assert reply["error"]["code"] == -32602
     assert reply["error"]["message"] == "Invalid or expired requestState"
+
+
+# --- The 401 a client can act on (RFC 6750 3 and 3.1, RFC 9728 5.1), and the metadata document (RFC 9728) ---
+
+METADATA_URL = "http://localhost:8080/.well-known/oauth-protected-resource/mcp"
+
+
+def test_no_token_gets_the_metadata_address_and_no_error_code(lab_http) -> None:
+    reply = tools_list(lab_http)
+    assert reply.status_code == 401
+    assert reply.headers["www-authenticate"] == f'Bearer resource_metadata="{METADATA_URL}"'
+
+
+def test_a_refused_token_gets_invalid_token(lab_http) -> None:
+    reply = tools_list(lab_http, mint(key=OTHER_KEY))
+    assert reply.status_code == 401
+    assert reply.headers["www-authenticate"] == (
+        'Bearer error="invalid_token", error_description="Invalid or expired access token", '
+        f'resource_metadata="{METADATA_URL}"')
+
+
+def test_a_token_within_the_clock_skew_is_accepted(lab_http) -> None:
+    assert tools_list(lab_http, mint(exp=int(time.time()) - 5)).status_code == 200
+
+
+def test_the_metadata_document_names_keycloak(lab_http) -> None:
+    reply = lab_http.get("/.well-known/oauth-protected-resource/mcp")        # no token needed
+    assert reply.status_code == 200
+    assert reply.json() == {"resource": "http://localhost:8080/mcp",
+                            "authorization_servers": ["http://localhost:8180/realms/ledgergate"],
+                            "scopes_supported": ["ledgergate"], "bearer_methods_supported": ["header"],
+                            "resource_name": "LedgerGate"}
+
+
+def test_keys_that_cannot_be_fetched_get_503_and_no_challenge() -> None:
+    from starlette.responses import PlainTextResponse
+    from starlette.testclient import TestClient
+
+    from ledgergate.auth import BearerGuard
+
+    guarded = BearerGuard(PlainTextResponse("tool ran"), JwtVerifier(ISSUER, RESOURCE, "http://127.0.0.1:1/certs"))
+    reply = TestClient(guarded).post("/mcp", headers={"Authorization": f"Bearer {mint()}"})
+    assert reply.status_code == 503
+    assert "www-authenticate" not in reply.headers
+    assert reply.headers["retry-after"] == "30"
+    assert reply.content == (b'{"error":"temporarily_unavailable","error_description":'
+                             b'"The keys to check access tokens cannot be fetched. Try again later."}')

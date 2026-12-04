@@ -46,6 +46,8 @@ A fresh clone is on `main`, which is the Section 0 start state. The finished sta
 | `s02` | Section 2 lab done: paging works and the worksheet is filled in |
 | `s03-start` | Section 3 lab not done: a payment confirmation can be used twice (`TODO(lab s03)`) and `labs/s03/answers.json` is empty |
 | `s03` | Section 3 lab done: a confirmation works once and the worksheet is filled in |
+| `s04-start` | Section 4 lab not done: LedgerGate accepts a token issued for another server (`TODO(lab s04)`) and `labs/s04/answers.json` is empty |
+| `s04` | Section 4 lab done: only tokens issued for LedgerGate are accepted and the worksheet is filled in |
 
 From Section 1 on, start each lab on your own branch: `git switch --detach sNN-start`, then `git switch -c my-sNN`. Commit your worksheet before you switch to the next tag. A finish tag holds a filled-in worksheet. It is the answer key, so open it after you have tried.
 
@@ -64,5 +66,9 @@ From Section 1 on, start each lab on your own branch: `git switch --detach sNN-s
 - `src/ledgergate/tools/` holds the tools, one module per area: `branches.py`, `accounts.py`, `transactions.py`.
 
 **Section 3 (tool design for agents):** `make_payment` moves money between two accounts. It takes a required `idempotency_key`, so a retry with the same key pays once; it is marked destructive; it asks the user to confirm with an input-required result, and the confirmation is bound to the caller and the exact request, expires after 120 seconds (`LEDGERGATE_REQUEST_STATE_TTL_SECONDS`) and works once. Until sign-in arrives in Section 4, the caller is the `customer_id` argument. Payments use customer `C-1004`. Idempotency records and used confirmations live in the server process, so they hold for one copy only.
+
+**Section 4 (OAuth 2.1 foundations):** every call to `/mcp` needs an access token from Keycloak; `/healthz` stays open. Keycloak imports the realm in `keycloak/ledgergate-realm.json` on its first start (allow 20 to 40 seconds). `src/ledgergate/auth.py` checks each token before any tool runs: the signature against Keycloak's published keys, the issuer, the expiry (10 seconds of clock skew) and, after the lab, the audience. A request without a valid token gets a 401 whose `WWW-Authenticate` header points at the metadata document, `http://localhost:8080/.well-known/oauth-protected-resource/mcp`, which names Keycloak. The payment's confirmation is bound to the signed-in user (the token's `sub`). Get a token with `uv run python labs/s04/get_token.py dara` and send it as `Authorization: Bearer <token>`.
+
+The realm's test users are `ada`, `bram`, `chen` and `dara` (customers C-1001 to C-1004); each password is the user name followed by `-local-only`. They exist only in this lab realm. Keycloak's admin console is at http://localhost:8180 with the admin user from `.env`.
 
 All data is synthetic. LedgerGate is not a real bank.
