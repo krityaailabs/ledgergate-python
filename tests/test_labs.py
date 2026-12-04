@@ -5,6 +5,7 @@ Run one section:  uv run pytest tests/test_labs.py -k s01
 
 import asyncio
 import hashlib
+import importlib.util
 import json
 import uuid
 from pathlib import Path
@@ -167,3 +168,45 @@ def test_s04_a_token_for_ledgergate_is_accepted(lab_http) -> None:
 def test_s04_a_token_for_several_servers_including_ledgergate_is_accepted(lab_http) -> None:
     both = ["http://localhost:8090/mcp", "http://localhost:8080/mcp"]      # "aud" may be a list
     assert _tools_list(lab_http, mint(aud=both)).status_code == 200
+
+
+# --- Section 5 lab: the client checks which authorization server answered (RFC 9207) ------------------------
+# These call issuer_problem in labs/s05/connect.py, the check the helper runs on every authorization response
+# before it sends the code anywhere. At tag s05-start the refusals fail by design.
+
+KEYCLOAK = "http://localhost:8180/realms/ledgergate"
+_spec = importlib.util.spec_from_file_location("connect", LABS / "s05" / "connect.py")
+connect = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(connect)
+
+
+def test_s05_the_issuer_the_request_went_to_is_accepted() -> None:
+    assert connect.issuer_problem(KEYCLOAK, KEYCLOAK, True) is None
+
+
+def test_s05_a_response_from_another_issuer_is_refused() -> None:          # the mix-up
+    assert connect.issuer_problem("http://127.0.0.1:8180/realms/ledgergate", KEYCLOAK, True), \
+        "a response from another authorization server was accepted"
+
+
+def test_s05_a_missing_iss_is_refused_when_the_server_says_it_sends_one() -> None:
+    assert connect.issuer_problem(None, KEYCLOAK, True), "a response without iss was accepted"
+
+
+def test_s05_a_missing_iss_is_accepted_when_the_server_does_not_send_one() -> None:
+    assert connect.issuer_problem(None, KEYCLOAK, False) is None
+
+
+def test_s05_a_present_iss_is_compared_even_when_not_advertised() -> None:
+    assert connect.issuer_problem("https://attacker.example", KEYCLOAK, False), \
+        "an iss from another server was accepted because the metadata did not advertise iss"
+
+
+@pytest.mark.parametrize(("iss", "recorded"), [
+    ("http://LOCALHOST:8180/realms/ledgergate", KEYCLOAK),               # no case folding of the host
+    (KEYCLOAK + "/", KEYCLOAK),                                          # no trailing-slash tidying
+    ("https://as.example:443/realms/bank", "https://as.example/realms/bank"),   # no default-port elision
+    ("http://localhost:8180/realms/ledger%67ate", KEYCLOAK),             # no percent-decoding
+])
+def test_s05_nothing_is_tidied_before_comparing(iss: str, recorded: str) -> None:
+    assert connect.issuer_problem(iss, recorded, True), f"{iss} was taken to be {recorded}"

@@ -4,6 +4,8 @@
     uv run python labs/s05/connect.py cimd               Budget Helper, known by the URL of its metadata document
     uv run python labs/s05/connect.py dcr                Budget Helper registers itself first (deprecated route)
     uv run python labs/s05/connect.py auto               the first route that applies, in the spec's order
+    uv run python labs/s05/connect.py pre-registered --mix-up
+                                                         the browser is sent to another issuer's address
 
 It does what an MCP client does and plays the browser too:
   1. read LedgerGate's metadata (RFC 9728) and its authorization server's metadata (RFC 8414), and see which
@@ -195,7 +197,7 @@ def tools_list(server_url, token):
     print(f"LedgerGate tools/list: HTTP {status}" + (f", {count} tools" if count is not None else ""))
 
 
-def main(route):
+def main(route, mix_up=False):
     server_url = os.environ.get("LEDGERGATE_URL", "http://localhost:8080").rstrip("/")
     # 1. Who issues LedgerGate's tokens, and how can a client get a client ID there?
     resource, issuer, auth_server = discover(server_url)
@@ -230,6 +232,9 @@ def main(route):
              "state": flow["state"], "code_challenge": challenge, "code_challenge_method": "S256",
              "resource": resource["resource"]}
     endpoint = auth_server["authorization_endpoint"]
+    if mix_up:   # as an attacker's authorization server would: send the user on to another issuer
+        endpoint = endpoint.replace("//localhost:", "//127.0.0.1:", 1)
+        print(f"--mix-up: the browser is sent to {endpoint}")
     # 4. The user signs in (and consents, for a client the bank has not set up itself).
     location = sign_in(endpoint + "?" + urlencode(query), [])
     callback = {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}
@@ -257,6 +262,7 @@ def main(route):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)     # printed lines stay in order with errors, also in a pipe
-    if len(sys.argv) != 2 or sys.argv[1] not in ROUTES:
-        sys.exit("usage: connect.py pre-registered|cimd|dcr|auto")
-    main(sys.argv[1])
+    args = [a for a in sys.argv[1:] if a != "--mix-up"]
+    if len(args) != 1 or args[0] not in ROUTES:
+        sys.exit("usage: connect.py pre-registered|cimd|dcr|auto [--mix-up]")
+    main(args[0], "--mix-up" in sys.argv[1:])
