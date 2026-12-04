@@ -2,7 +2,7 @@
 
 from starlette.testclient import TestClient
 
-from ledgergate.branches import BRANCHES
+from ledgergate.bank.branches import BRANCHES
 from ledgergate.server import app
 
 
