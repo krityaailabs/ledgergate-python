@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("connect", ROOT / "labs" / "s05" / "connect.py")
 connect = importlib.util.module_from_spec(_spec)
@@ -56,3 +58,30 @@ def test_keycloak_fetches_documents_only_from_client_site() -> None:
 def test_every_client_must_use_pkce_with_s256() -> None:
     policy = next(p for p in REALM["clientPolicies"]["policies"] if p["name"] == "pkce-s256")
     assert policy["conditions"] == [{"condition": "any-client", "configuration": {}}]
+
+
+# --- Section 5.4: Dynamic Client Registration, and the order a client tries the routes in --------------------
+
+FULL = {"client_id_metadata_document_supported": True, "registration_endpoint": "http://as.example/register"}
+OTHER = "http://as.example/realms/other"         # an authorization server the helper has no client ID for
+
+
+@pytest.mark.parametrize(("issuer", "server", "route"), [
+    (ISSUER, FULL, "pre-registered"),                                             # 1. pre-registered, if we have one
+    (OTHER, FULL, "cimd"),                                                        # 2. CIMD, if advertised
+    (OTHER, {"registration_endpoint": "http://as.example/register"}, "dcr"),     # 3. DCR, the deprecated fallback
+    (OTHER, FULL | {"client_id_metadata_document_supported": False}, "dcr"),
+    (OTHER, {}, None),                                                            # 4. ask the user
+])
+def test_routes_are_tried_in_the_spec_order(issuer: str, server: dict, route: str | None) -> None:
+    assert connect.choose_route(issuer, server) == route
+
+
+def test_anonymous_registration_is_open_only_for_loopback_redirects() -> None:
+    policies = {(c["subType"], c["providerId"]): c["config"] for c in
+                REALM["components"]["org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy"]}
+    assert policies["anonymous", "trusted-hosts"] == {
+        "host-sending-registration-request-must-match": ["false"], "client-uris-must-match": ["true"],
+        "trusted-hosts": ["127.0.0.1"]}
+    assert policies["anonymous", "allowed-client-templates"]["allowed-client-scopes"] == ["ledgergate"]
+    assert ("anonymous", "consent-required") in policies       # the user is asked about every new client

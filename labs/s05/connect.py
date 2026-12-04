@@ -2,6 +2,8 @@
 
     uv run python labs/s05/connect.py pre-registered     the bank's own client, set up in Keycloak by an admin
     uv run python labs/s05/connect.py cimd               Budget Helper, known by the URL of its metadata document
+    uv run python labs/s05/connect.py dcr                Budget Helper registers itself first (deprecated route)
+    uv run python labs/s05/connect.py auto               the first route that applies, in the spec's order
 
 It does what an MCP client does and plays the browser too:
   1. read LedgerGate's metadata (RFC 9728) and its authorization server's metadata (RFC 8414), and see which
@@ -34,7 +36,7 @@ REDIRECT_URI = "http://127.0.0.1:8976/callback"     # in every client's registra
 PRE_REGISTERED = {"http://localhost:8180/realms/ledgergate": "ledgergate-lab"}
 # Budget Helper's metadata document. Its URL is its client ID (Client ID Metadata Documents).
 CIMD_CLIENT_ID = "http://client-site/budget-helper.json"
-ROUTES = ("pre-registered", "cimd")
+ROUTES = ("pre-registered", "cimd", "dcr", "auto")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -79,6 +81,18 @@ def issuer_problem(iss, recorded_issuer, advertised):
     # Until then this returns None: every response passes, even one from another authorization server.
 
 
+def choose_route(issuer, auth_server):
+    """The spec's order: a pre-registered client ID for this issuer, then CIMD if the server says it supports
+    it, then Dynamic Client Registration if it has an endpoint. None: ask the user for a client ID."""
+    if issuer in PRE_REGISTERED:
+        return "pre-registered"
+    if auth_server.get("client_id_metadata_document_supported") is True:
+        return "cimd"
+    if auth_server.get("registration_endpoint"):
+        return "dcr"
+    return None
+
+
 def discover(server_url):
     """LedgerGate's metadata, then its authorization server's, each checked as the spec asks."""
     status, resource = get_json(server_url + "/.well-known/oauth-protected-resource/mcp")
@@ -102,6 +116,25 @@ def discover(server_url):
     if "S256" not in auth_server.get("code_challenge_methods_supported", []):
         sys.exit(f"{issuer} does not support PKCE with S256")
     return resource, issuer, auth_server
+
+
+def register(auth_server, scope):
+    """Dynamic Client Registration (RFC 7591): ask the authorization server for a new client ID."""
+    endpoint = auth_server.get("registration_endpoint")
+    if not endpoint:
+        sys.exit("This authorization server has no registration_endpoint")
+    request = {"client_name": "Budget Helper", "redirect_uris": [REDIRECT_URI],
+               "grant_types": ["authorization_code"], "response_types": ["code"],
+               "token_endpoint_auth_method": "none",      # a public client: no secret
+               "application_type": "native",              # a tool on this machine with a loopback redirect
+               "scope": scope}
+    status, _, body = call(endpoint, body=json.dumps(request).encode(),
+                           headers={"Content-Type": "application/json"})
+    if status != 201:
+        sys.exit(f"Registration refused (HTTP {status}): {body}")
+    client_id = json.loads(body)["client_id"]
+    print(f"Registered at {endpoint}: HTTP {status}, client_id {client_id}")
+    return client_id
 
 
 def page_lines(page):
@@ -173,15 +206,21 @@ def main(route):
     print(f"  registration_endpoint: {auth_server.get('registration_endpoint', 'none')}")
     scope = " ".join(resource.get("scopes_supported", []))
     # 2. A client ID, by the route asked for.
+    if route == "auto":
+        route = choose_route(issuer, auth_server)
+        if route is None:
+            sys.exit("No route applies: enter a client ID by hand")
     print(f"Route: {route}")
     if route == "pre-registered":
         if issuer not in PRE_REGISTERED:
             sys.exit(f"No pre-registered client ID for {issuer}; never reuse one from another server")
         client_id = PRE_REGISTERED[issuer]
-    else:
+    elif route == "cimd":
         if auth_server.get("client_id_metadata_document_supported") is not True:
             sys.exit(f"{issuer} does not say it supports Client ID Metadata Documents")
         client_id = CIMD_CLIENT_ID
+    else:
+        client_id = register(auth_server, scope)
     print(f"client_id: {client_id}")
     # 3. The authorization request. The issuer is recorded with the PKCE verifier and the state.
     verifier = secrets.token_urlsafe(48)
@@ -219,5 +258,5 @@ def main(route):
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)     # printed lines stay in order with errors, also in a pipe
     if len(sys.argv) != 2 or sys.argv[1] not in ROUTES:
-        sys.exit("usage: connect.py pre-registered|cimd")
+        sys.exit("usage: connect.py pre-registered|cimd|dcr|auto")
     main(sys.argv[1])
