@@ -1,0 +1,383 @@
+{
+  "note": "Synthetic data for the LedgerGate course. Every name and number is invented.",
+  "customers": [
+    {
+      "customer_id": "C-1001",
+      "name": "Ada Okafor"
+    },
+    {
+      "customer_id": "C-1002",
+      "name": "Bram Visser"
+    },
+    {
+      "customer_id": "C-1003",
+      "name": "Chen Liu"
+    }
+  ],
+  "accounts": [
+    {
+      "account_id": "A-2001",
+      "customer_id": "C-1001",
+      "type": "current",
+      "currency": "GBP",
+      "balance": "2997.82",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2002",
+      "customer_id": "C-1001",
+      "type": "savings",
+      "currency": "GBP",
+      "balance": "8024.80",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2003",
+      "customer_id": "C-1002",
+      "type": "current",
+      "currency": "GBP",
+      "balance": "416.40",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2004",
+      "customer_id": "C-1003",
+      "type": "current",
+      "currency": "EUR",
+      "balance": "2141.90",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2005",
+      "customer_id": "C-1003",
+      "type": "savings",
+      "currency": "EUR",
+      "balance": "14624.80",
+      "status": "frozen"
+    }
+  ],
+  "transactions": {
+    "A-2001": [
+      {
+        "transaction_id": "T-10023",
+        "booked_on": "2026-11-23",
+        "description": "Rent",
+        "amount": "-950.00",
+        "currency": "GBP",
+        "balance_after": "2997.82"
+      },
+      {
+        "transaction_id": "T-10022",
+        "booked_on": "2026-11-22",
+        "description": "Salary",
+        "amount": "2350.00",
+        "currency": "GBP",
+        "balance_after": "3947.82"
+      },
+      {
+        "transaction_id": "T-10021",
+        "booked_on": "2026-11-21",
+        "description": "Pharmacy",
+        "amount": "-9.80",
+        "currency": "GBP",
+        "balance_after": "1597.82"
+      },
+      {
+        "transaction_id": "T-10020",
+        "booked_on": "2026-11-20",
+        "description": "Bookshop",
+        "amount": "-15.50",
+        "currency": "GBP",
+        "balance_after": "1607.62"
+      },
+      {
+        "transaction_id": "T-10019",
+        "booked_on": "2026-11-19",
+        "description": "Phone bill",
+        "amount": "-24.99",
+        "currency": "GBP",
+        "balance_after": "1623.12"
+      },
+      {
+        "transaction_id": "T-10018",
+        "booked_on": "2026-11-18",
+        "description": "Restaurant",
+        "amount": "-42.75",
+        "currency": "GBP",
+        "balance_after": "1648.11"
+      },
+      {
+        "transaction_id": "T-10017",
+        "booked_on": "2026-11-17",
+        "description": "Train ticket",
+        "amount": "-18.60",
+        "currency": "GBP",
+        "balance_after": "1690.86"
+      },
+      {
+        "transaction_id": "T-10016",
+        "booked_on": "2026-11-16",
+        "description": "Transfer from savings",
+        "amount": "200.00",
+        "currency": "GBP",
+        "balance_after": "1709.46"
+      },
+      {
+        "transaction_id": "T-10015",
+        "booked_on": "2026-11-15",
+        "description": "Electricity",
+        "amount": "-71.85",
+        "currency": "GBP",
+        "balance_after": "1509.46"
+      },
+      {
+        "transaction_id": "T-10014",
+        "booked_on": "2026-11-14",
+        "description": "Coffee",
+        "amount": "-3.40",
+        "currency": "GBP",
+        "balance_after": "1581.31"
+      },
+      {
+        "transaction_id": "T-10013",
+        "booked_on": "2026-11-13",
+        "description": "Grocery shop",
+        "amount": "-64.20",
+        "currency": "GBP",
+        "balance_after": "1584.71"
+      },
+      {
+        "transaction_id": "T-10012",
+        "booked_on": "2026-11-12",
+        "description": "Rent",
+        "amount": "-950.00",
+        "currency": "GBP",
+        "balance_after": "1648.91"
+      },
+      {
+        "transaction_id": "T-10011",
+        "booked_on": "2026-11-11",
+        "description": "Salary",
+        "amount": "2350.00",
+        "currency": "GBP",
+        "balance_after": "2598.91"
+      },
+      {
+        "transaction_id": "T-10010",
+        "booked_on": "2026-11-10",
+        "description": "Pharmacy",
+        "amount": "-9.80",
+        "currency": "GBP",
+        "balance_after": "248.91"
+      },
+      {
+        "transaction_id": "T-10009",
+        "booked_on": "2026-11-09",
+        "description": "Bookshop",
+        "amount": "-15.50",
+        "currency": "GBP",
+        "balance_after": "258.71"
+      },
+      {
+        "transaction_id": "T-10008",
+        "booked_on": "2026-11-08",
+        "description": "Phone bill",
+        "amount": "-24.99",
+        "currency": "GBP",
+        "balance_after": "274.21"
+      },
+      {
+        "transaction_id": "T-10007",
+        "booked_on": "2026-11-07",
+        "description": "Restaurant",
+        "amount": "-42.75",
+        "currency": "GBP",
+        "balance_after": "299.20"
+      },
+      {
+        "transaction_id": "T-10006",
+        "booked_on": "2026-11-06",
+        "description": "Train ticket",
+        "amount": "-18.60",
+        "currency": "GBP",
+        "balance_after": "341.95"
+      },
+      {
+        "transaction_id": "T-10005",
+        "booked_on": "2026-11-05",
+        "description": "Transfer from savings",
+        "amount": "200.00",
+        "currency": "GBP",
+        "balance_after": "360.55"
+      },
+      {
+        "transaction_id": "T-10004",
+        "booked_on": "2026-11-04",
+        "description": "Electricity",
+        "amount": "-71.85",
+        "currency": "GBP",
+        "balance_after": "160.55"
+      },
+      {
+        "transaction_id": "T-10003",
+        "booked_on": "2026-11-03",
+        "description": "Coffee",
+        "amount": "-3.40",
+        "currency": "GBP",
+        "balance_after": "232.40"
+      },
+      {
+        "transaction_id": "T-10002",
+        "booked_on": "2026-11-02",
+        "description": "Grocery shop",
+        "amount": "-64.20",
+        "currency": "GBP",
+        "balance_after": "235.80"
+      },
+      {
+        "transaction_id": "T-10001",
+        "booked_on": "2026-11-01",
+        "description": "Rent",
+        "amount": "-950.00",
+        "currency": "GBP",
+        "balance_after": "300.00"
+      }
+    ],
+    "A-2002": [
+      {
+        "transaction_id": "T-10027",
+        "booked_on": "2026-11-04",
+        "description": "Transfer to current",
+        "amount": "-200.00",
+        "currency": "GBP",
+        "balance_after": "8024.80"
+      },
+      {
+        "transaction_id": "T-10026",
+        "booked_on": "2026-11-03",
+        "description": "Interest",
+        "amount": "12.40",
+        "currency": "GBP",
+        "balance_after": "8224.80"
+      },
+      {
+        "transaction_id": "T-10025",
+        "booked_on": "2026-11-02",
+        "description": "Transfer to current",
+        "amount": "-200.00",
+        "currency": "GBP",
+        "balance_after": "8212.40"
+      },
+      {
+        "transaction_id": "T-10024",
+        "booked_on": "2026-11-01",
+        "description": "Interest",
+        "amount": "12.40",
+        "currency": "GBP",
+        "balance_after": "8412.40"
+      }
+    ],
+    "A-2003": [
+      {
+        "transaction_id": "T-10031",
+        "booked_on": "2026-11-04",
+        "description": "Train ticket",
+        "amount": "-18.60",
+        "currency": "GBP",
+        "balance_after": "416.40"
+      },
+      {
+        "transaction_id": "T-10030",
+        "booked_on": "2026-11-03",
+        "description": "Transfer from savings",
+        "amount": "200.00",
+        "currency": "GBP",
+        "balance_after": "435.00"
+      },
+      {
+        "transaction_id": "T-10029",
+        "booked_on": "2026-11-02",
+        "description": "Electricity",
+        "amount": "-71.85",
+        "currency": "GBP",
+        "balance_after": "235.00"
+      },
+      {
+        "transaction_id": "T-10028",
+        "booked_on": "2026-11-01",
+        "description": "Coffee",
+        "amount": "-3.40",
+        "currency": "GBP",
+        "balance_after": "306.85"
+      }
+    ],
+    "A-2004": [
+      {
+        "transaction_id": "T-10035",
+        "booked_on": "2026-11-04",
+        "description": "Restaurant",
+        "amount": "-42.75",
+        "currency": "EUR",
+        "balance_after": "2141.90"
+      },
+      {
+        "transaction_id": "T-10034",
+        "booked_on": "2026-11-03",
+        "description": "Train ticket",
+        "amount": "-18.60",
+        "currency": "EUR",
+        "balance_after": "2184.65"
+      },
+      {
+        "transaction_id": "T-10033",
+        "booked_on": "2026-11-02",
+        "description": "Transfer from savings",
+        "amount": "200.00",
+        "currency": "EUR",
+        "balance_after": "2203.25"
+      },
+      {
+        "transaction_id": "T-10032",
+        "booked_on": "2026-11-01",
+        "description": "Electricity",
+        "amount": "-71.85",
+        "currency": "EUR",
+        "balance_after": "2003.25"
+      }
+    ],
+    "A-2005": [
+      {
+        "transaction_id": "T-10039",
+        "booked_on": "2026-11-04",
+        "description": "Transfer to current",
+        "amount": "-200.00",
+        "currency": "EUR",
+        "balance_after": "14624.80"
+      },
+      {
+        "transaction_id": "T-10038",
+        "booked_on": "2026-11-03",
+        "description": "Interest",
+        "amount": "12.40",
+        "currency": "EUR",
+        "balance_after": "14824.80"
+      },
+      {
+        "transaction_id": "T-10037",
+        "booked_on": "2026-11-02",
+        "description": "Transfer to current",
+        "amount": "-200.00",
+        "currency": "EUR",
+        "balance_after": "14812.40"
+      },
+      {
+        "transaction_id": "T-10036",
+        "booked_on": "2026-11-01",
+        "description": "Interest",
+        "amount": "12.40",
+        "currency": "EUR",
+        "balance_after": "15012.40"
+      }
+    ]
+  }
+}
