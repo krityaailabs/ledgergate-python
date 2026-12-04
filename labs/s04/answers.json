@@ -1,6 +1,6 @@
 {
-  "metadata_authorization_server": null,
-  "ledgergate_token_status": null,
-  "rewards_token_status": null,
-  "rewards_token_error": null
+  "metadata_authorization_server": "http://localhost:8180/realms/ledgergate",
+  "ledgergate_token_status": 200,
+  "rewards_token_status": 401,
+  "rewards_token_error": "invalid_token"
 }

@@ -77,9 +77,8 @@ class JwtVerifier:
             algorithms=["RS256"],          # signature: only what Keycloak uses; never "none", never HS256
             issuer=self.issuer,            # issuer: exactly our authorization server
             leeway=CLOCK_SKEW_SECONDS,     # expiry: "exp" in the past (beyond the skew) is refused
-            # TODO(lab s04): check the audience. Pass audience=self.audience, require "aud", and remove
-            # "verify_aud": False. Until then a token issued for any other server is accepted here.
-            options={"require": ["exp", "iss", "sub"], "verify_aud": False},
+            audience=self.audience,        # audience: issued for LedgerGate, not for another server
+            options={"require": ["exp", "iss", "aud", "sub"]},
         )
 
 
