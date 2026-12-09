@@ -40,10 +40,10 @@ SCOPES = ["ledgergate", "accounts:read"]
 # No scope implies another: there is no hierarchy, so "payments:write" does not let you read.
 TOOL_SCOPES = {
     "list_accounts": "accounts:read",
+    "list_transactions": "accounts:read",
     "get_account": "accounts:read",
     "list_cards": "accounts:read",
     "make_payment": "payments:write",
-    # TODO(lab s06): list_transactions reads accounts too. Add it, so a token without the scope gets a 403.
 }
 
 

@@ -9,7 +9,7 @@ from pydantic import Field
 
 from ledgergate.bank.data import account, transactions_of
 from ledgergate.bank.models import TransactionPage
-from ledgergate.tools.accounts import READ_ONLY, UNKNOWN_ACCOUNT
+from ledgergate.tools.accounts import READ_ONLY, UNKNOWN_ACCOUNT, own_customer
 
 MAX_LIMIT = 50
 BAD_LIMIT = f"limit must be between 1 and {MAX_LIMIT}."
@@ -50,9 +50,9 @@ def register(mcp: MCPServer) -> list[str]:
         Use it when the customer asks what was paid in or out. Pass the account id. To read on, pass
         the next_cursor from the previous page; it is null on the last page.
         """
-        # TODO(lab s06): answer only for the signed-in customer, as get_account does: someone else's account
-        # is "unknown", and a sign-in with no customer is refused (own_customer in tools/accounts.py).
-        if account(account_id) is None:
+        customer = own_customer()                      # the token's customer, never an argument
+        found = account(account_id)
+        if found is None or found.customer_id != customer:       # someone else's account is "unknown"
             raise ToolError(UNKNOWN_ACCOUNT.format(account_id))
         if not 1 <= limit <= MAX_LIMIT:
             raise ToolError(BAD_LIMIT)

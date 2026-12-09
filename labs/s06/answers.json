@@ -1,9 +1,9 @@
 {
-  "pay_403_status": null,
-  "pay_403_scope": null,
-  "step_up_union": null,
-  "ada_replay_code": null,
-  "ada_replay_message": null,
-  "no_scope_retry_status": null,
-  "dara_a2001_transactions": null
+  "pay_403_status": 403,
+  "pay_403_scope": "ledgergate payments:write",
+  "step_up_union": "ledgergate accounts:read payments:write",
+  "ada_replay_code": -32602,
+  "ada_replay_message": "Invalid or expired requestState",
+  "no_scope_retry_status": 403,
+  "dara_a2001_transactions": "Unknown account 'A-2001'. Call list_accounts with the customer id to see their accounts."
 }
