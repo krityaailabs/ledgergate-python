@@ -193,6 +193,8 @@ class ScopeGuard:
         request = parse_body(body)
         params = request.get("params")
         name = params.get("name") if isinstance(params, dict) else None
+        if not isinstance(name, str):          # a list or an object as the name is the protocol layer's to refuse
+            name = None
         needed = self.tool_scopes.get(name) if request.get("method") == "tools/call" else None
         # A Mcp-Name header that differs from the body is the protocol layer's to refuse (400), not ours.
         named = Headers(scope=scope).get("mcp-name")

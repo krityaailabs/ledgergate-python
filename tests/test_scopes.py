@@ -95,3 +95,13 @@ def test_a_scope_in_the_token_is_not_enough_without_ledgergate_in_the_audience(l
 def test_the_sub_does_not_matter_to_the_scope_check(lab_http) -> None:
     assert send(lab_http, mint(sub=ADA, scope="ledgergate"), name="list_accounts",
                 arguments=ARGS["list_accounts"]).status_code == 403
+
+
+@pytest.mark.parametrize("name", [["make_payment"], {"tool": "make_payment"}, 7])
+def test_a_tool_name_that_is_not_a_string_is_a_protocol_error_not_a_crash(lab_http, name) -> None:
+    # Review 1 of Section 6: a list as the name used to reach the scope map and end in a 500.
+    headers = BASE | {"Mcp-Method": "tools/call", "Mcp-Name": "make_payment", "Authorization": f"Bearer {mint()}"}
+    reply = lab_http.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                                         "params": {"_meta": META, "name": name, "arguments": {}}})
+    assert reply.status_code == 400, reply.text[:200]
+    assert "error" in reply.json()          # a protocol error, before any scope check or tool
