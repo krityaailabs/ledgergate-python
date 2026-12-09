@@ -89,6 +89,64 @@
           }
         }
       ]
+    },
+    {
+      "name": "accounts:read",
+      "description": "Section 6: read the signed-in customer's accounts, transactions and cards",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read your accounts, transactions and cards"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "payments:write",
+      "description": "Section 6: make payments from the signed-in customer's accounts",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Make payments from your accounts"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "cards:read",
+      "description": "Section 6: what LedgerGate may ask for when it calls the Cards API for a user",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "Cards API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "cards-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "customer id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "customer_id",
+            "claim.name": "customer_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clients": [
@@ -120,7 +178,9 @@
       ],
       "optionalClientScopes": [
         "ledgergate",
-        "rewards"
+        "rewards",
+        "accounts:read",
+        "payments:write"
       ]
     },
     {
@@ -151,8 +211,52 @@
       ],
       "optionalClientScopes": [
         "ledgergate",
-        "rewards"
+        "rewards",
+        "accounts:read",
+        "payments:write"
       ]
+    },
+    {
+      "clientId": "${LEDGERGATE_RESOURCE_URL:http://localhost:8080/mcp}",
+      "name": "LedgerGate, when it calls the Cards API for a user (token exchange)",
+      "description": "Section 6: its client ID is LedgerGate's own address, so a user's token issued for LedgerGate already names it in the audience, which token exchange requires.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${LEDGERGATE_EXCHANGE_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "cards:read"
+      ]
+    },
+    {
+      "clientId": "cards-api",
+      "name": "Cards API (checks the tokens it receives with token introspection)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${CARDS_API_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": []
     }
   ],
   "users": [
@@ -253,7 +357,9 @@
             "true"
           ],
           "allowed-client-scopes": [
-            "ledgergate"
+            "ledgergate",
+            "accounts:read",
+            "payments:write"
           ]
         }
       },

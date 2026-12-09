@@ -12,5 +12,5 @@
     "code"
   ],
   "token_endpoint_auth_method": "none",
-  "scope": "ledgergate"
+  "scope": "ledgergate accounts:read payments:write"
 }

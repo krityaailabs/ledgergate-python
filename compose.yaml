@@ -10,6 +10,10 @@ services:
       LEDGERGATE_AUTH_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/ledgergate
       LEDGERGATE_RESOURCE_URL: http://localhost:${LEDGERGATE_PORT:-8080}/mcp
       LEDGERGATE_JWKS_URL: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/certs
+      # Section 6: LedgerGate exchanges the user's token for one the Cards API accepts, and calls Cards with it.
+      LEDGERGATE_TOKEN_URL: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/token
+      LEDGERGATE_EXCHANGE_SECRET: ${LEDGERGATE_EXCHANGE_SECRET:?copy .env.example to .env first}
+      LEDGERGATE_CARDS_URL: http://cards:8090/cards
     ports:
       - "127.0.0.1:${LEDGERGATE_PORT:-8080}:8080"
 
@@ -23,6 +27,9 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env first}
       # The realm puts this address in the audience of LedgerGate's tokens.
       LEDGERGATE_RESOURCE_URL: http://localhost:${LEDGERGATE_PORT:-8080}/mcp
+      # Section 6: the secrets of the two new clients in the realm file.
+      LEDGERGATE_EXCHANGE_SECRET: ${LEDGERGATE_EXCHANGE_SECRET:?copy .env.example to .env first}
+      CARDS_API_SECRET: ${CARDS_API_SECRET:?copy .env.example to .env first}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     ports:
@@ -45,3 +52,18 @@ services:
     command: python -m http.server 80 --directory /site
     volumes:
       - ./client-site:/site:ro
+
+  # Section 6: the Cards API, a downstream service of the bank (not an MCP server). LedgerGate calls it for the
+  # signed-in user with a token it gets by token exchange, never with the user's own token. The port is opened for
+  # the 6.7 demo and the contract tests only.
+  cards:
+    image: python:3.13.18-slim
+    command: python /cards/cards_api.py
+    environment:
+      CARDS_AUTH_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/ledgergate
+      CARDS_INTROSPECT_URL: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/token/introspect
+      CARDS_API_SECRET: ${CARDS_API_SECRET:?copy .env.example to .env first}
+    volumes:
+      - ./cards:/cards:ro
+    ports:
+      - "127.0.0.1:${CARDS_PORT:-8190}:8090"

@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic data for the LedgerGate course. Every number is invented; cards show the last four digits only.",
+  "cards": [
+    {"card_id": "K-3001", "customer_id": "C-1001", "account_id": "A-2001", "type": "debit", "last4": "4821", "status": "active"},
+    {"card_id": "K-3002", "customer_id": "C-1002", "account_id": "A-2003", "type": "debit", "last4": "7310", "status": "active"},
+    {"card_id": "K-3003", "customer_id": "C-1003", "account_id": "A-2004", "type": "debit", "last4": "0957", "status": "blocked"},
+    {"card_id": "K-3004", "customer_id": "C-1004", "account_id": "A-2006", "type": "debit", "last4": "2648", "status": "active"},
+    {"card_id": "K-3005", "customer_id": "C-1004", "account_id": "A-2007", "type": "debit", "last4": "5193", "status": "active"}
+  ]
+}
