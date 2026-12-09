@@ -1,7 +1,7 @@
 {
-  "home_idp_alias": null,
-  "femi_customer_id": null,
-  "gil_payment_status": null,
-  "offboarded_signin_says": null,
-  "old_token_still_works": null
+  "home_idp_alias": "tidewater",
+  "femi_customer_id": "C-2001",
+  "gil_payment_status": 403,
+  "offboarded_signin_says": "Account is disabled, contact your administrator.",
+  "old_token_still_works": true
 }

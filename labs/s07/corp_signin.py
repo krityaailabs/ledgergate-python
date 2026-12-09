@@ -49,8 +49,8 @@ def idp_hint_for(email):
     LAB (section 7): the domain is the part after the LAST "@", in lower case, and it must be EQUAL to a domain
     in HOME_IDENTITY_PROVIDERS. "Ends with" is not enough: evil-tidewater.example is another company.
     """
-    # TODO(lab s07): look the domain up in HOME_IDENTITY_PROVIDERS and return the alias. Return None otherwise.
-    return
+    domain = email.rpartition("@")[2].lower() if "@" in email else ""
+    return HOME_IDENTITY_PROVIDERS.get(domain)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
