@@ -86,3 +86,27 @@ def test_anonymous_registration_is_open_only_for_loopback_redirects() -> None:
     assert policies["anonymous", "allowed-client-templates"]["allowed-client-scopes"] == [
         "ledgergate", "accounts:read", "payments:write"]
     assert ("anonymous", "consent-required") in policies       # the user is asked about every new client
+
+
+# --- Section 6.5: the step-up helper (labs/s06/connect.py) -------------------------------------------------
+
+_spec6 = importlib.util.spec_from_file_location("connect6", ROOT / "labs" / "s06" / "connect.py")
+connect6 = importlib.util.module_from_spec(_spec6)
+_spec6.loader.exec_module(connect6)
+
+
+def test_a_challenge_is_read_into_its_parameters() -> None:
+    header = ('Bearer error="insufficient_scope", scope="ledgergate payments:write", '
+              'resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource/mcp"')
+    assert connect6.challenge_params(header) == {
+        "error": "insufficient_scope", "scope": "ledgergate payments:write",
+        "resource_metadata": "http://localhost:8080/.well-known/oauth-protected-resource/mcp"}
+
+
+def test_the_helper_retries_a_few_times_at_most() -> None:
+    assert connect6.MAX_STEP_UPS == 2          # the spec: "a few times at most"
+
+
+def test_every_helper_user_is_a_realm_user_with_that_customer() -> None:
+    users = {u["username"]: u["attributes"]["customer_id"][0] for u in REALM["users"]}
+    assert {name: row[0] for name, row in connect6.USERS.items()} == users
