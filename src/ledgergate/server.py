@@ -68,6 +68,8 @@ app = mcp.streamable_http_app(
     json_response=True,
     transport_security=TransportSecuritySettings(allowed_hosts=_allowed_hosts()),
 )
+# A tool call needs its tool's scope (checked after the protocol checks, so it runs inside ModernOnly).
+app.add_middleware(auth.ScopeGuard, tool_scopes=auth.TOOL_SCOPES)
 app.add_middleware(ModernOnly, tool_names=TOOL_NAMES)
 # Every call to /mcp needs an access token from Keycloak, checked before anything else (added last: runs first).
 app.add_middleware(auth.BearerGuard, verifier=auth.JwtVerifier(auth.ISSUER, auth.RESOURCE, auth.JWKS_URL))

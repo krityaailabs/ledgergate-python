@@ -32,13 +32,13 @@ class ModernOnly:
             await self.app(scope, receive, send)
             return
 
-        body = await _read_body(receive)
-        request = _parse(body)
+        body = await read_body(receive)
+        request = parse_body(body)
         headers = {name.decode("latin-1").lower(): value.decode("latin-1")
                    for name, value in scope["headers"]}
         error = self._check(headers.get("mcp-protocol-version"), request)
         if error is None:
-            await self.app(scope, _replay(body, receive), send)
+            await self.app(scope, replay_body(body, receive), send)
             return
 
         reply = json.dumps({"jsonrpc": "2.0", "id": request.get("id"), "error": error}).encode()
@@ -66,7 +66,7 @@ class ModernOnly:
         return None
 
 
-async def _read_body(receive: Receive) -> bytes:
+async def read_body(receive: Receive) -> bytes:
     chunks: list[bytes] = []
     while True:
         message: Message = await receive()
@@ -78,7 +78,7 @@ async def _read_body(receive: Receive) -> bytes:
     return b"".join(chunks)
 
 
-def _parse(body: bytes) -> dict[str, Any]:
+def parse_body(body: bytes) -> dict[str, Any]:
     try:
         parsed = json.loads(body)
     except ValueError:
@@ -86,7 +86,7 @@ def _parse(body: bytes) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _replay(body: bytes, receive: Receive) -> Receive:
+def replay_body(body: bytes, receive: Receive) -> Receive:
     """Hand the body we already read to the SDK as if it had just arrived.
 
     After that, pass the real channel through, so a long-lived reply (the stream opened

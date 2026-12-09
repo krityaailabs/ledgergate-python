@@ -117,7 +117,7 @@ METADATA_URL = "http://localhost:8080/.well-known/oauth-protected-resource/mcp"
 def test_no_token_gets_the_metadata_address_and_no_error_code(lab_http) -> None:
     reply = tools_list(lab_http)
     assert reply.status_code == 401
-    assert reply.headers["www-authenticate"] == f'Bearer resource_metadata="{METADATA_URL}"'
+    assert reply.headers["www-authenticate"] == f'Bearer resource_metadata="{METADATA_URL}", scope="ledgergate accounts:read"'
 
 
 def test_a_refused_token_gets_invalid_token(lab_http) -> None:
@@ -125,7 +125,7 @@ def test_a_refused_token_gets_invalid_token(lab_http) -> None:
     assert reply.status_code == 401
     assert reply.headers["www-authenticate"] == (
         'Bearer error="invalid_token", error_description="Invalid or expired access token", '
-        f'resource_metadata="{METADATA_URL}"')
+        f'resource_metadata="{METADATA_URL}", scope="ledgergate accounts:read"')
 
 
 def test_a_token_within_the_clock_skew_is_accepted(lab_http) -> None:
@@ -137,7 +137,7 @@ def test_the_metadata_document_names_keycloak(lab_http) -> None:
     assert reply.status_code == 200
     assert reply.json() == {"resource": "http://localhost:8080/mcp",
                             "authorization_servers": ["http://localhost:8180/realms/ledgergate"],
-                            "scopes_supported": ["ledgergate"], "bearer_methods_supported": ["header"],
+                            "scopes_supported": ["ledgergate", "accounts:read"], "bearer_methods_supported": ["header"],
                             "resource_name": "LedgerGate"}
 
 

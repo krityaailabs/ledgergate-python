@@ -17,6 +17,8 @@ from starlette.authentication import AuthCredentials
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ledgergate.modern_only import parse_body, read_body, replay_body
+
 log = logging.getLogger("ledgergate.auth")
 
 # The address clients see for the authorization server. Tokens carry it in "iss".
@@ -31,7 +33,16 @@ class KeysUnavailable(Exception):
     """Keycloak's key set could not be fetched. The token may be fine: this is our failure, not the client's."""
 
 CLOCK_SKEW_SECONDS = 10      # the same on both tracks
-SCOPES = ["ledgergate"]      # asking for this scope puts LedgerGate in the token's audience (Keycloak realm)
+# What a client asks for when it knows nothing else (the minimal set; payments come later, by step-up).
+# "ledgergate" puts LedgerGate in the token's audience (Keycloak realm); "accounts:read" lets it read accounts.
+SCOPES = ["ledgergate", "accounts:read"]
+# The scope each tool needs, besides "ledgergate". A tool that is not listed needs only a valid token.
+# No scope implies another: there is no hierarchy, so "payments:write" does not let you read.
+TOOL_SCOPES = {
+    "list_accounts": "accounts:read",
+    "get_account": "accounts:read",
+    "make_payment": "payments:write",
+}
 
 
 def metadata_url(resource: str) -> str:
@@ -41,6 +52,7 @@ def metadata_url(resource: str) -> str:
 
 
 METADATA_URL = metadata_url(RESOURCE)
+START_SCOPE = " ".join(SCOPES)                       # the 401 names it: the scopes to start with
 INVALID_TOKEN = "Invalid or expired access token"   # one text for every refused token; the reason is logged
 # When Keycloak's keys cannot be fetched: 503, no challenge (the token is not at fault). Same bytes on both tracks.
 UNAVAILABLE = (b'{"error":"temporarily_unavailable","error_description":'
@@ -88,6 +100,20 @@ def signed_in_subject() -> str | None:
     return token.subject if token is not None else None
 
 
+def signed_in_scopes() -> set[str]:
+    """The scopes of the token on the current request (empty when there is none)."""
+    token = get_access_token()
+    return set(token.scopes) if token is not None else set()
+
+
+def signed_in_customer() -> str | None:
+    """The bank customer this sign-in is linked to: the token's "customer_id" claim, put there by Keycloak.
+    The customer is never taken from a tool argument. None when the token has no such claim."""
+    token = get_access_token()
+    claim = (token.claims or {}).get("customer_id") if token is not None else None
+    return claim if isinstance(claim, str) and claim else None
+
+
 def signed_in_client() -> str | None:
     """The client the user signed in with (the token's "azp"), or None when the request carried no token.
     Since Section 5 one user can reach LedgerGate through several clients."""
@@ -114,7 +140,7 @@ class BearerGuard:
             return
         scheme, _, token = Headers(scope=scope).get("authorization", "").partition(" ")
         if scheme.lower() != "bearer":
-            await self.refuse(send, f'Bearer resource_metadata="{METADATA_URL}"')
+            await self.refuse(send, f'Bearer resource_metadata="{METADATA_URL}", scope="{START_SCOPE}"')
             return
         try:
             access = await self.verifier.verify_token(token.strip())
@@ -126,7 +152,7 @@ class BearerGuard:
             return
         if access is None:
             await self.refuse(send, f'Bearer error="invalid_token", error_description="{INVALID_TOKEN}", '
-                                    f'resource_metadata="{METADATA_URL}"')
+                                    f'resource_metadata="{METADATA_URL}", scope="{START_SCOPE}"')
             return
         user = AuthenticatedUser(access)
         scope["user"], scope["auth"] = user, AuthCredentials(access.scopes)
@@ -141,3 +167,39 @@ class BearerGuard:
         await send({"type": "http.response.start", "status": 401,
                     "headers": [(b"www-authenticate", challenge.encode()), (b"content-length", b"0")]})
         await send({"type": "http.response.body", "body": b""})
+
+
+class ScopeGuard:
+    """A tool call needs the scope its tool needs. Without it: 403 and a challenge that names the scope.
+
+    Runs after the token check (BearerGuard) and after the protocol checks (ModernOnly), so the tool name
+    it reads is one the server knows. MCP 2026-07-28 (authorization, runtime insufficient scope): 403 with
+    error="insufficient_scope", the scopes the operation needs, and where the metadata is (RFC 6750 3.1).
+    Every request is checked, including the retry of a call that asked the user a question.
+    """
+
+    def __init__(self, app: ASGIApp, tool_scopes: dict[str, str], path: str = "/mcp") -> None:
+        self.app = app
+        self.tool_scopes = tool_scopes
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] != self.path or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+        body = await read_body(receive)
+        request = parse_body(body)
+        params = request.get("params")
+        name = params.get("name") if isinstance(params, dict) else None
+        needed = self.tool_scopes.get(name) if request.get("method") == "tools/call" else None
+        # A Mcp-Name header that differs from the body is the protocol layer's to refuse (400), not ours.
+        named = Headers(scope=scope).get("mcp-name")
+        if needed is not None and named == name and needed not in signed_in_scopes():
+            challenge = (f'Bearer error="insufficient_scope", scope="ledgergate {needed}", '
+                         f'resource_metadata="{METADATA_URL}", error_description="This tool needs the scope {needed}."')
+            log.info("Refused %s: the token lacks the scope %s", name, needed)
+            await send({"type": "http.response.start", "status": 403,
+                        "headers": [(b"www-authenticate", challenge.encode()), (b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+            return
+        await self.app(scope, replay_body(body, receive), send)

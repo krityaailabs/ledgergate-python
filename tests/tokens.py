@@ -43,7 +43,7 @@ def publish_keys() -> str:
 def mint(key=KEY, kid=KID, algorithm="RS256", **claims) -> str:
     """A token like Keycloak's for LedgerGate. Pass a claim to change it, or None to leave it out."""
     now = int(time.time())
-    body = {"iss": ISSUER, "aud": RESOURCE, "sub": DARA, "azp": "ledgergate-lab", "scope": "ledgergate",
+    body = {"iss": ISSUER, "aud": RESOURCE, "sub": DARA, "azp": "ledgergate-lab", "scope": "ledgergate accounts:read payments:write",
             "customer_id": "C-1004", "iat": now, "exp": now + 300}
     body.update(claims)
     body = {k: v for k, v in body.items() if v is not None}

@@ -83,5 +83,6 @@ def test_anonymous_registration_is_open_only_for_loopback_redirects() -> None:
     assert policies["anonymous", "trusted-hosts"] == {
         "host-sending-registration-request-must-match": ["false"], "client-uris-must-match": ["true"],
         "trusted-hosts": ["127.0.0.1"]}
-    assert policies["anonymous", "allowed-client-templates"]["allowed-client-scopes"] == ["ledgergate"]
+    assert policies["anonymous", "allowed-client-templates"]["allowed-client-scopes"] == [
+        "ledgergate", "accounts:read", "payments:write"]
     assert ("anonymous", "consent-required") in policies       # the user is asked about every new client
