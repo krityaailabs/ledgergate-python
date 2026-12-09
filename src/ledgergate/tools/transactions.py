@@ -50,6 +50,8 @@ def register(mcp: MCPServer) -> list[str]:
         Use it when the customer asks what was paid in or out. Pass the account id. To read on, pass
         the next_cursor from the previous page; it is null on the last page.
         """
+        # TODO(lab s06): answer only for the signed-in customer, as get_account does: someone else's account
+        # is "unknown", and a sign-in with no customer is refused (own_customer in tools/accounts.py).
         if account(account_id) is None:
             raise ToolError(UNKNOWN_ACCOUNT.format(account_id))
         if not 1 <= limit <= MAX_LIMIT:

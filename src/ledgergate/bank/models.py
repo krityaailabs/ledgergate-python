@@ -52,3 +52,15 @@ class Payment(BaseModel):
     balance_after: str | None = Field(
         description="Balance of the paying account after the payment; null when cancelled"
     )
+
+
+class Card(BaseModel):
+    card_id: str = Field(description="Card id, for example K-3004")
+    account_id: str = Field(description="The account the card pays from, for example A-2006")
+    type: Literal["debit", "credit"] = Field(description="Kind of card")
+    last4: str = Field(description="The last four digits of the card number, never more")
+    status: Literal["active", "blocked"] = Field(description="A blocked card accepts no payments")
+
+
+class CardList(BaseModel):
+    cards: list[Card] = Field(description="The signed-in customer's cards")

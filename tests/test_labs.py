@@ -238,3 +238,44 @@ def test_s05_a_present_iss_is_compared_even_when_not_advertised() -> None:
 ])
 def test_s05_nothing_is_tidied_before_comparing(iss: str, recorded: str) -> None:
     assert connect.issuer_problem(iss, recorded, True), f"{iss} was taken to be {recorded}"
+
+
+# --- Section 6 lab: list_transactions needs its scope and answers for the signed-in customer -------------------
+# list_accounts, get_account and make_payment already do both. At tag s06-start the first three fail by design.
+
+DARA_TOKEN = {"customer_id": "C-1004"}
+NOT_LINKED = "This sign-in is not linked to a bank customer."
+
+
+def _transactions(claims: dict, account_id: str = "A-2001"):
+    return _call("list_transactions", {"account_id": account_id}, claims)
+
+
+def test_s06_list_transactions_needs_the_accounts_read_scope(lab_http) -> None:
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "lab-check", "version": "1.0.0"},
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    reply = lab_http.post("/mcp", headers=ASK | {"Mcp-Name": "list_transactions",
+                                                 "Authorization": f"Bearer {mint(scope='ledgergate')}"},
+                          json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                              "name": "list_transactions", "arguments": {"account_id": "A-2006"}, "_meta": meta}})
+    assert reply.status_code == 403, "list_transactions answered a token without accounts:read"
+    assert 'scope="ledgergate accounts:read"' in reply.headers["www-authenticate"]
+
+
+def test_s06_another_customers_transactions_are_unknown(lab_http) -> None:
+    result = _transactions(DARA_TOKEN, "A-2001")          # A-2001 is Ada's
+    assert result.is_error, "Dara read the transactions of Ada's account"
+    assert result.content[0].text.endswith(
+        "Unknown account 'A-2001'. Call list_accounts with the customer id to see their accounts.")
+
+
+def test_s06_a_sign_in_with_no_customer_is_refused(lab_http) -> None:
+    result = _transactions({"customer_id": None}, "A-2006")
+    assert result.is_error and result.content[0].text.endswith(NOT_LINKED)
+
+
+def test_s06_your_own_transactions_still_work(lab_http) -> None:
+    result = _transactions(DARA_TOKEN, "A-2006")
+    assert not result.is_error, result.content[0].text
+    assert result.structured_content["transactions"]

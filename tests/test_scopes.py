@@ -15,7 +15,7 @@ META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientInfo": {"name": "scope-test", "version": "1.0.0"},
         "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}}
 ARGS = {
-    "list_accounts": {"customer_id": "C-1004"}, "get_account": {"account_id": "A-2006"},
+    "list_accounts": {"customer_id": "C-1004"}, "get_account": {"account_id": "A-2006"}, "list_cards": {},
     "make_payment": {"customer_id": "C-1004", "from_account_id": "A-2006", "to_account_id": "A-2007",
                      "amount": "1.00", "reference": "Scope test", "idempotency_key": "scope-test-0001"},
 }
@@ -36,7 +36,7 @@ def refusal(tool_scope):
 
 def test_the_scope_map_is_the_one_the_lecture_shows() -> None:
     assert TOOL_SCOPES["make_payment"] == "payments:write"
-    assert {t for t, s in TOOL_SCOPES.items() if s == "accounts:read"} >= {"list_accounts", "get_account"}
+    assert {t for t, s in TOOL_SCOPES.items() if s == "accounts:read"} >= {"list_accounts", "get_account", "list_cards"}
 
 
 @pytest.mark.parametrize("tool", sorted(ARGS))

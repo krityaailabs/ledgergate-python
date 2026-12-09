@@ -16,7 +16,7 @@ from starlette.responses import JSONResponse, Response
 
 from ledgergate import auth
 from ledgergate.modern_only import ModernOnly
-from ledgergate.tools import accounts, branches, payments, transactions
+from ledgergate.tools import accounts, branches, cards, payments, transactions
 
 SERVER_NAME = "ledgergate"
 SERVER_VERSION = "0.1.0"
@@ -55,7 +55,7 @@ mcp = MCPServer(
 
 TOOL_NAMES = [
     *branches.register(mcp), *accounts.register(mcp), *transactions.register(mcp),
-    *payments.register(mcp),
+    *payments.register(mcp), *cards.register(mcp),
 ]
 
 
