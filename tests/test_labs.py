@@ -279,3 +279,32 @@ def test_s06_your_own_transactions_still_work(lab_http) -> None:
     result = _transactions(DARA_TOKEN, "A-2006")
     assert not result.is_error, result.content[0].text
     assert result.structured_content["transactions"]
+
+
+# --- Section 7 lab: which identity provider does an e-mail address belong to? -----------------------------------
+# labs/s07/corp_signin.py decides it from the e-mail's domain. At tag s07-start the tidewater cases fail by design.
+
+_helper = []
+
+
+def _idp_hint_for(email):
+    if not _helper:
+        spec = importlib.util.spec_from_file_location("corp_signin_s07", LABS / "s07" / "corp_signin.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _helper.append(module.idp_hint_for)
+    return _helper[0](email)
+
+
+@pytest.mark.parametrize(("email", "alias"), [
+    ("femi@tidewater.example", "tidewater"),
+    ("FEMI@Tidewater.EXAMPLE", "tidewater"),
+    ("a@b@tidewater.example", "tidewater"),          # the domain is after the last @
+    ("dara@example.com", None),
+    ("x@evil-tidewater.example", None),              # ends with the domain, but is another company
+    ("x@tidewater.example.attacker.test", None),     # starts with the domain
+    ("tidewater.example@attacker.test", None),       # the domain is in the name part
+    ("femi", None),                                  # no @ at all
+])
+def test_s07_home_identity_provider(email, alias) -> None:
+    assert _idp_hint_for(email) == alias
