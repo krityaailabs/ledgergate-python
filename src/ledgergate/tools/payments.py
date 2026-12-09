@@ -25,7 +25,7 @@ from ledgergate.auth import signed_in_client, signed_in_subject
 from ledgergate.bank.data import ACCOUNTS, CUSTOMERS
 from ledgergate.bank.ledger import post_payment
 from ledgergate.bank.models import Payment
-from ledgergate.tools.accounts import UNKNOWN_ACCOUNT, UNKNOWN_CUSTOMER
+from ledgergate.tools.accounts import UNKNOWN_ACCOUNT, UNKNOWN_CUSTOMER, own_customer
 from ledgergate.tools.forms import require_form_elicitation
 
 NOT_THEIRS = "Account '{}' does not belong to customer '{}'."
@@ -179,7 +179,6 @@ def register(mcp: MCPServer) -> list[str]:
         Use it only when the customer has asked to pay. Pass the same idempotency_key when you retry
         the same payment, and it is made once.
         """
-        # customer_id is not yet tied to the signed-in user: that is authorization, a later step.
         args = {"customer_id": customer_id, "from_account_id": from_account_id,
                 "to_account_id": to_account_id, "amount": amount, "reference": reference,
                 "idempotency_key": idempotency_key}
@@ -189,6 +188,9 @@ def register(mcp: MCPServer) -> list[str]:
         if caller is None or client is None:  # cannot happen over HTTP: /mcp refuses a request without a token
             raise MCPError(code=INVALID_REQUEST, message="make_payment needs a signed-in user")
         if ctx.input_responses is None:
+            # The customer is the signed-in one; another customer's id is answered as an unknown one.
+            if customer_id != own_customer():
+                raise ToolError(UNKNOWN_CUSTOMER.format(customer_id))
             # Round one, or a client asking again after a lost reply: the idempotency key answers.
             earlier = earlier_result(args, digest)
             if earlier is not None:

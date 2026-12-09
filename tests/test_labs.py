@@ -3,7 +3,6 @@
 Run one section:  uv run pytest tests/test_labs.py -k s01
 """
 
-import asyncio
 import hashlib
 import importlib.util
 import json
@@ -11,16 +10,26 @@ import uuid
 from pathlib import Path
 
 import pytest
-from mcp import Client
 from tokens import mint
-
-from ledgergate.server import mcp
 
 LABS = Path(__file__).resolve().parent.parent / "labs"
 
 
 def _fingerprint(value) -> str:
     return hashlib.sha256(str(value).strip().lower().encode()).hexdigest()
+
+
+_client = []
+
+
+@pytest.fixture(autouse=True)
+def _use_the_shared_client(lab_http):
+    """The helpers below send their requests through the run's one client (see tests/conftest.py)."""
+    _client[:] = [lab_http]
+
+
+def _http():
+    return _client[0]
 
 
 def _cases():
@@ -40,15 +49,34 @@ def test_worksheet_answer(section: str, key: str) -> None:
 
 
 # --- Section 2 lab: paging in list_transactions -----------------------------------------
-# These call the real server in-process. At tag s02-start they fail by design.
+# These call the real server in-process over HTTP, as Ada (customer C-1001, who owns A-2001 and A-2002): since
+# Section 6 a tool answers only for the signed-in customer. At tag s02-start they fail by design.
+
+ADA = "0d000000-0000-4000-8000-000000001001"
+ADA_TOKEN = {"sub": ADA, "customer_id": "C-1001"}
+ASK = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+       "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call"}
 
 
-def _call(tool: str, args: dict):
-    async def run():
-        async with Client(mcp) as client:
-            return await client.call_tool(tool, args)
+class _Reply:
+    """What a tool call returned, in the shape the lab checks read."""
 
-    return asyncio.run(run())
+    def __init__(self, result: dict) -> None:
+        self.is_error = result.get("isError", False)
+        self.content = [type("Text", (), {"text": c["text"]}) for c in result["content"]]
+        self.structured_content = result.get("structuredContent")
+
+
+def _call(tool: str, args: dict, claims: dict | None = None):
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "lab-check", "version": "1.0.0"},
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    headers = ASK | {"Mcp-Name": tool, "Authorization": f"Bearer {mint(**(claims or ADA_TOKEN))}"}
+    reply = _http().post("/mcp", headers=headers, json={
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": tool, "arguments": args, "_meta": meta}})
+    assert reply.status_code == 200, reply.text
+    return _Reply(reply.json()["result"])
 
 
 def _page(cursor=None, account_id="A-2001"):
