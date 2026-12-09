@@ -8,6 +8,7 @@ import os
 
 from mcp.server import CacheHint, MCPServer
 from mcp.server.auth.routes import create_protected_resource_routes
+from mcp.server.extension import Extension
 from mcp.server.request_state import RequestStateSecurity
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
@@ -44,6 +45,16 @@ def _allowed_hosts() -> list[str]:
     return [host.strip() for host in raw.split(",") if host.strip()]
 
 
+class ClientCredentialsExtension(Extension):
+    """Section 7.5: tells machine clients that LedgerGate accepts tokens from the client credentials grant.
+
+    It adds the identifier to the "extensions" map of the server/discover result and nothing else: the checks on
+    the token (issuer, audience, scope, customer) are the ones every request already goes through.
+    """
+
+    identifier = "io.modelcontextprotocol/oauth-client-credentials"
+
+
 mcp = MCPServer(
     SERVER_NAME,
     title="LedgerGate",
@@ -51,6 +62,7 @@ mcp = MCPServer(
     instructions="Preview server for a fictional retail bank. All data is synthetic.",
     cache_hints={"tools/list": CacheHint(ttl_ms=TOOLS_LIST_TTL_MS, scope="public")},
     request_state_security=_request_state_security(),
+    extensions=[ClientCredentialsExtension()],
 )
 
 TOOL_NAMES = [

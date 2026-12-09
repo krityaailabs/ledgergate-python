@@ -108,5 +108,7 @@ def test_the_helper_retries_a_few_times_at_most() -> None:
 
 
 def test_every_helper_user_is_a_realm_user_with_that_customer() -> None:
-    users = {u["username"]: u["attributes"]["customer_id"][0] for u in REALM["users"]}
+    # Service accounts (Section 7) are not people; the helper signs in people only.
+    users = {u["username"]: u["attributes"]["customer_id"][0] for u in REALM["users"]
+             if "serviceAccountClientId" not in u}
     assert {name: row[0] for name, row in connect6.USERS.items()} == users

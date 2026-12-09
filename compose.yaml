@@ -20,6 +20,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     # Section 4: imports the lab realm (keycloak/ledgergate-realm.json) on the first start.
+    # Section 7: also imports keycloak/tidewater-realm.json, a business customer's identity provider.
     # Section 5: Client ID Metadata Documents are an experimental Keycloak feature, switched on here.
     command: start-dev --import-realm --features=cimd
     environment:
@@ -30,6 +31,10 @@ services:
       # Section 6: the secrets of the two new clients in the realm file.
       LEDGERGATE_EXCHANGE_SECRET: ${LEDGERGATE_EXCHANGE_SECRET:?copy .env.example to .env first}
       CARDS_API_SECRET: ${CARDS_API_SECRET:?copy .env.example to .env first}
+      # Section 7: the port your browser uses (the corporate sign-in's addresses) and two more client secrets.
+      KEYCLOAK_PORT: ${KEYCLOAK_PORT:-8180}
+      TIDEWATER_BROKER_SECRET: ${TIDEWATER_BROKER_SECRET:?copy .env.example to .env first}
+      BANK_RECONCILER_SECRET: ${BANK_RECONCILER_SECRET:?copy .env.example to .env first}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     ports:
@@ -44,6 +49,8 @@ services:
     ports:
       - "127.0.0.1:6274:6274"
 
+  # Section 7: it also serves the public key of Tidewater's ledger sync (client-site/jwks/, written by
+  # labs/s07 on its first run); Keycloak fetches it to check the client's signed assertions.
   # Section 5: the website of Budget Helper, an MCP client the bank has never met. It serves the client's
   # metadata document (client-site/budget-helper.json) at http://client-site/budget-helper.json, its client ID.
   # Keycloak fetches it over the compose network; no port is opened on your machine.

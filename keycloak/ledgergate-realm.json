@@ -257,6 +257,51 @@
       "fullScopeAllowed": false,
       "defaultClientScopes": [],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "tidewater-ledger-sync",
+      "name": "Tidewater ledger sync (machine to machine, Section 7)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-jwt",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "protocol": "openid-connect",
+      "attributes": {
+        "use.jwks.url": "true",
+        "jwks.url": "http://client-site/jwks/tidewater-ledger-sync.json",
+        "token.endpoint.auth.signing.alg": "RS256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "ledgergate",
+        "accounts:read"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "bank-reconciler",
+      "name": "The bank's own nightly reconciliation job (no customer, Section 7)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${BANK_RECONCILER_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "protocol": "openid-connect",
+      "attributes": {},
+      "defaultClientScopes": [
+        "basic",
+        "ledgergate",
+        "accounts:read"
+      ],
+      "optionalClientScopes": []
     }
   ],
   "users": [
@@ -279,6 +324,9 @@
           "value": "ada-local-only",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "make-payments"
       ]
     },
     {
@@ -300,6 +348,9 @@
           "value": "bram-local-only",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "make-payments"
       ]
     },
     {
@@ -321,6 +372,9 @@
           "value": "chen-local-only",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "make-payments"
       ]
     },
     {
@@ -342,7 +396,25 @@
           "value": "dara-local-only",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "make-payments"
       ]
+    },
+    {
+      "username": "service-account-tidewater-ledger-sync",
+      "enabled": true,
+      "serviceAccountClientId": "tidewater-ledger-sync",
+      "attributes": {
+        "customer_id": [
+          "C-2001"
+        ]
+      }
+    },
+    {
+      "username": "service-account-bank-reconciler",
+      "enabled": true,
+      "serviceAccountClientId": "bank-reconciler"
     }
   ],
   "components": {
@@ -574,5 +646,73 @@
         ]
       }
     ]
-  }
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "make-payments",
+        "description": "Section 7: may receive the payments:write scope (client scope role gate)"
+      }
+    ]
+  },
+  "scopeMappings": [
+    {
+      "clientScope": "payments:write",
+      "roles": [
+        "make-payments"
+      ]
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "tidewater",
+      "displayName": "Tidewater Joinery",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": false,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "linkOnly": false,
+      "hideOnLogin": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "issuer": "http://localhost:${KEYCLOAK_PORT:8180}/realms/tidewater",
+        "authorizationUrl": "http://localhost:${KEYCLOAK_PORT:8180}/realms/tidewater/protocol/openid-connect/auth",
+        "tokenUrl": "http://localhost:8080/realms/tidewater/protocol/openid-connect/token",
+        "jwksUrl": "http://localhost:8080/realms/tidewater/protocol/openid-connect/certs",
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "clientId": "ledgergate-broker",
+        "clientSecret": "${TIDEWATER_BROKER_SECRET}",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid profile email",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "syncMode": "FORCE"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "customer is Tidewater Joinery",
+      "identityProviderAlias": "tidewater",
+      "identityProviderMapper": "hardcoded-attribute-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "attribute": "customer_id",
+        "attribute.value": "C-2001"
+      }
+    },
+    {
+      "name": "finance approvers may make payments",
+      "identityProviderAlias": "tidewater",
+      "identityProviderMapper": "oidc-role-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "claim": "groups",
+        "claim.value": "finance-approvers",
+        "role": "make-payments"
+      }
+    }
+  ]
 }

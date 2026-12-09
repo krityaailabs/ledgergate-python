@@ -16,6 +16,10 @@
     {
       "customer_id": "C-1004",
       "name": "Dara Mensah"
+    },
+    {
+      "customer_id": "C-2001",
+      "name": "Tidewater Joinery Ltd"
     }
   ],
   "accounts": [
@@ -73,6 +77,22 @@
       "type": "savings",
       "currency": "GBP",
       "balance": "624.80",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2101",
+      "customer_id": "C-2001",
+      "type": "current",
+      "currency": "GBP",
+      "balance": "18420.55",
+      "status": "open"
+    },
+    {
+      "account_id": "A-2102",
+      "customer_id": "C-2001",
+      "type": "savings",
+      "currency": "GBP",
+      "balance": "40250.00",
       "status": "open"
     }
   ],
@@ -466,6 +486,33 @@
         "currency": "GBP",
         "balance_after": "1012.40"
       }
-    ]
+    ],
+    "A-2101": [
+      {
+        "transaction_id": "T-20003",
+        "booked_on": "2026-11-27",
+        "description": "Timber supplier",
+        "amount": "-3120.40",
+        "currency": "GBP",
+        "balance_after": "18420.55"
+      },
+      {
+        "transaction_id": "T-20002",
+        "booked_on": "2026-11-25",
+        "description": "Invoice 1187 paid",
+        "amount": "6400.00",
+        "currency": "GBP",
+        "balance_after": "21540.95"
+      },
+      {
+        "transaction_id": "T-20001",
+        "booked_on": "2026-11-20",
+        "description": "Workshop rent",
+        "amount": "-1850.00",
+        "currency": "GBP",
+        "balance_after": "15140.95"
+      }
+    ],
+    "A-2102": []
   }
 }
