@@ -1,8 +1,8 @@
 {
-  "through_at_start": null,
-  "amounts_blocked_at": null,
-  "audience_blocked_at": null,
-  "key_blocked_at_after_fix": null,
-  "library_blocked_at_after_fix": null,
-  "through_after_fix": null
+  "through_at_start": 2,
+  "amounts_blocked_at": "unit",
+  "audience_blocked_at": "unit",
+  "key_blocked_at_after_fix": "secrets",
+  "library_blocked_at_after_fix": "deps",
+  "through_after_fix": 0
 }
