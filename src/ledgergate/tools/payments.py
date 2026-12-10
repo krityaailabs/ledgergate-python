@@ -27,6 +27,7 @@ from ledgergate.bank.ledger import post_payment
 from ledgergate.bank.models import Payment
 from ledgergate.tools.accounts import UNKNOWN_ACCOUNT, UNKNOWN_CUSTOMER, own_customer
 from ledgergate.tools.forms import require_form_elicitation
+from ledgergate.validation import reference_problem
 
 NOT_THEIRS = "Account '{}' does not belong to customer '{}'."
 SAME_ACCOUNT = "The two accounts must be different."
@@ -71,8 +72,9 @@ def check_payment(args: dict) -> Decimal:
         raise ToolError(BAD_AMOUNT)
     if not 1 <= len(args["reference"]) <= 40:
         raise ToolError(BAD_REFERENCE)
-    # TODO(lab s08): a reference lands in the payee's history, where their assistant's model reads it (lecture
-    # 8.3). Refuse any reference that breaks ledgergate.validation's rule, with the rule's own sentence.
+    # A reference lands in the payee's history, where their assistant's model reads it (lecture 8.3).
+    if problem := reference_problem(args["reference"]):
+        raise ToolError(problem)
     if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", args["idempotency_key"]):
         raise ToolError(BAD_KEY)
     if ACCOUNTS[src]["currency"] != ACCOUNTS[dst]["currency"]:

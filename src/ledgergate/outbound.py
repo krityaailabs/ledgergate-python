@@ -73,8 +73,7 @@ class NoRedirects(urllib.request.HTTPRedirectHandler):
     """Rule 3: a 3xx answer is not followed. Returning None makes urllib raise it as an HTTPError."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        # TODO(lab s08): refuse redirects. As written, this follows them like urllib's default handler does.
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return None                     # a redirect could lead anywhere, after the host check has passed
 
 
 class _Watch:
