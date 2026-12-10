@@ -14,6 +14,9 @@ services:
       LEDGERGATE_TOKEN_URL: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/token
       LEDGERGATE_EXCHANGE_SECRET: ${LEDGERGATE_EXCHANGE_SECRET:?copy .env.example to .env first}
       LEDGERGATE_CARDS_URL: http://cards:8090/cards
+      # Section 8: the only hosts read_payment_request may fetch, and plain HTTP allowed for the lab's sites only.
+      LEDGERGATE_PAYMENT_REQUEST_HOSTS: merchant-site
+      LEDGERGATE_ALLOW_HTTP_FETCH: "true"
     ports:
       - "127.0.0.1:${LEDGERGATE_PORT:-8080}:8080"
 
@@ -74,3 +77,19 @@ services:
       - ./cards:/cards:ro
     ports:
       - "127.0.0.1:${CARDS_PORT:-8190}:8090"
+
+  # Section 8: a shop's website (on LedgerGate's list of known merchants). It serves payment requests, and has the
+  # weaknesses the lab tests the fetch rules against: an open redirect, a slow answer, a huge answer. No port here.
+  merchant-site:
+    image: python:3.13.18-slim
+    command: python /site/serve.py
+    volumes:
+      - ./merchant-site:/site:ro
+
+  # Section 8: a stand-in for an internal bank service. Only containers on this network can reach it; the lab
+  # shows LedgerGate must not be made to fetch it for someone outside. No port on your machine.
+  core-admin:
+    image: python:3.13.18-slim
+    command: python -m http.server 80 --directory /site
+    volumes:
+      - ./core-admin:/site:ro

@@ -39,6 +39,15 @@ def test_the_scope_map_is_the_one_the_lecture_shows() -> None:
     assert {t for t, s in TOOL_SCOPES.items() if s == "accounts:read"} >= {"list_accounts", "get_account", "list_cards"}
 
 
+def test_reading_a_payment_request_needs_accounts_read_not_payments_write(lab_http) -> None:
+    # Lecture 8.7: the new tool reads, so it needs the reading scope; the paying scope is no substitute.
+    assert TOOL_SCOPES["read_payment_request"] == "accounts:read"
+    reply = send(lab_http, mint(scope="ledgergate payments:write"), name="read_payment_request",
+                 arguments={"url": "https://shop.example/request.json"})
+    assert reply.status_code == 403
+    assert reply.headers["www-authenticate"] == refusal("accounts:read")
+
+
 @pytest.mark.parametrize("tool", sorted(ARGS))
 def test_a_token_without_the_tools_scope_gets_403_and_the_scope_it_needs(lab_http, tool) -> None:
     reply = send(lab_http, mint(scope="ledgergate"), name=tool, arguments=ARGS[tool])

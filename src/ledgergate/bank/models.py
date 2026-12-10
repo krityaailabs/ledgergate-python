@@ -64,3 +64,14 @@ class Card(BaseModel):
 
 class CardList(BaseModel):
     cards: list[Card] = Field(description="The signed-in customer's cards")
+
+
+class PaymentRequest(BaseModel):
+    """A shop's request to be paid, read from a link. Not a payment: make_payment still asks the user."""
+
+    merchant: str = Field(description="The shop asking to be paid")
+    payee_account_id: str = Field(description="Account the shop wants the money in, for example A-2003")
+    amount: str = Field(description="Decimal string with two places, for example 42.50")
+    currency: str = Field(description="ISO 4217 currency code")
+    reference: str = Field(description="Reference to use for the payment")
+    due_on: str = Field(description="Date the shop wants to be paid by, ISO 8601 (YYYY-MM-DD)")

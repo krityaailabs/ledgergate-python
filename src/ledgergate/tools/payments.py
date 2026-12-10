@@ -71,6 +71,8 @@ def check_payment(args: dict) -> Decimal:
         raise ToolError(BAD_AMOUNT)
     if not 1 <= len(args["reference"]) <= 40:
         raise ToolError(BAD_REFERENCE)
+    # TODO(lab s08): a reference lands in the payee's history, where their assistant's model reads it (lecture
+    # 8.3). Refuse any reference that breaks ledgergate.validation's rule, with the rule's own sentence.
     if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", args["idempotency_key"]):
         raise ToolError(BAD_KEY)
     if ACCOUNTS[src]["currency"] != ACCOUNTS[dst]["currency"]:
@@ -169,7 +171,9 @@ def register(mcp: MCPServer) -> list[str]:
         from_account_id: str = Field(description="Account the money leaves; it must be the customer's"),
         to_account_id: str = Field(description="Account the money arrives in"),
         amount: str = Field(description="Decimal string with two places, for example 25.00"),
-        reference: str = Field(description="Reference the customer sees, 1 to 40 characters"),
+        reference: str = Field(
+            description="Reference the customer sees: 1 to 40 letters, digits, spaces or . , ' / & ( ) -"
+        ),
         idempotency_key: str = Field(
             description="Unique per payment, 8 to 64 letters, digits or dashes; reuse it to retry safely"
         ),

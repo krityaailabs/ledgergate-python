@@ -1,0 +1,8 @@
+{
+  "merchant": "Visser Bookbinding",
+  "payee_account_id": "A-2003",
+  "amount": "42.50",
+  "currency": "GBP",
+  "reference": "INV-1001 Bookbinding",
+  "due_on": "2026-12-31"
+}
