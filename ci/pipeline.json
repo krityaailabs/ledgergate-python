@@ -41,7 +41,7 @@
     {"name": "mutants", "gate": true, "profiles": ["nightly"],
      "about": "break each security check once; a unit test must fail every time",
      "steps": [{"mutants": "{ci}/mutants.json",
-                "run": ["docker", "build", "--target", "test", "--build-arg", "LINT=false", "--build-arg", "TESTS=tests/test_auth.py tests/test_scopes.py tests/test_customers.py tests/test_payment_state.py tests/test_payment_requests.py", "{copy}"]}]},
+                "run": ["docker", "build", "--target", "test", "--build-arg", "LINT=false", "--build-arg", "TESTS=tests/test_auth.py tests/test_scopes.py tests/test_customers.py tests/test_payment_state.py tests/test_payment_requests.py tests/test_must_fail.py", "{copy}"]}]},
 
     {"name": "tool-choice", "gate": true, "profiles": ["tool-choice"],
      "about": "does a local model still pick the right tool? (run when a tool definition changes, and on a schedule)",
