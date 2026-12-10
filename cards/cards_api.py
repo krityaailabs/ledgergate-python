@@ -18,7 +18,8 @@ SCOPE = "cards:read"
 ISSUER = os.environ["CARDS_AUTH_ISSUER"]                  # e.g. http://localhost:8180/realms/ledgergate
 INTROSPECT_URL = os.environ["CARDS_INTROSPECT_URL"]       # e.g. http://keycloak:8080/realms/.../introspect
 CLIENT_SECRET = os.environ["CARDS_API_SECRET"]
-CARDS = json.load(open(os.path.join(os.path.dirname(__file__), "cards.json"), encoding="utf-8"))["cards"]
+with open(os.path.join(os.path.dirname(__file__), "cards.json"), encoding="utf-8") as _file:
+    CARDS = json.load(_file)["cards"]
 CHALLENGE = 'Bearer error="invalid_token", error_description="This API accepts only tokens issued for it"'
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s cards %(message)s")

@@ -1,0 +1,17 @@
+# Section 9.3: the secret scan's rules. Gitleaks' own rules, plus the files we have read and decided hold no secret.
+# Every entry says why. Add to this list only after reading the finding, never to turn a red stage green.
+# The same file is in both track repos.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Lab answer files: SHA-256 hashes of the worksheet answers, not keys"
+paths = ['''^labs/s\d\d/expected\.sha256\.json$''']
+
+[[allowlists]]
+description = "Java's Section 7 helper writes a new key file: the code holds the PEM header text, never a key"
+paths = ['''^labs/s07/Sync\.java$''']
+
+[[allowlists]]
+description = "Section 9 lab: the bad changes carry a made-up key on purpose, so the pipeline has one to catch"
+paths = ['''^labs/s09/bad-changes/''']

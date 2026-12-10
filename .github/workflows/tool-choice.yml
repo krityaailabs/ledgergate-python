@@ -1,0 +1,26 @@
+# Section 9.2: does a local model still pick the right tool? Slow on an ordinary runner, so it runs only when a
+# tool definition changes (security/tools.lock.json changes with every definition, Section 8) and once a week.
+name: tool-choice
+
+on:
+  pull_request:
+    paths: [security/tools.lock.json, ci/contract-tests/tool_choice/**]
+  push:
+    branches: [main]
+    paths: [security/tools.lock.json]
+  schedule:
+    - cron: "41 4 * * 1"          # weekly: a drift you did not cause, such as a new model build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tool-choice:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951   # v10.4.2
+      - run: python3 ci/pipeline.py --stage tool-choice

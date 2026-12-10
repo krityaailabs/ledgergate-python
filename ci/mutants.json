@@ -1,0 +1,12 @@
+[
+  {"id": "M1", "check": "audience", "file": "src/ledgergate/auth.py", "find": "options={\"require\": [\"exp\", \"iss\", \"aud\", \"sub\"]},", "replace": "options={\"require\": [\"exp\", \"iss\", \"aud\", \"sub\"], \"verify_aud\": False},"},
+  {"id": "M2", "check": "issuer", "file": "src/ledgergate/auth.py", "find": "issuer=self.issuer,", "replace": "issuer=None,"},
+  {"id": "M3", "check": "expiry", "file": "src/ledgergate/auth.py", "find": "leeway=CLOCK_SKEW_SECONDS,", "replace": "leeway=10**9,"},
+  {"id": "M4", "check": "signature", "file": "src/ledgergate/auth.py", "find": "options={\"require\": [\"exp\", \"iss\", \"aud\", \"sub\"]},", "replace": "options={\"require\": [\"exp\", \"iss\", \"aud\", \"sub\"], \"verify_signature\": False},"},
+  {"id": "M5", "check": "scope per tool", "file": "src/ledgergate/auth.py", "find": "and needed not in signed_in_scopes():", "replace": "and False:"},
+  {"id": "M6", "check": "own customer only", "file": "src/ledgergate/tools/accounts.py", "find": "if customer_id != own_customer() or customer_id not in CUSTOMERS:", "replace": "if customer_id not in CUSTOMERS:"},
+  {"id": "M7", "check": "confirmation bound to the caller", "file": "src/ledgergate/tools/payments.py", "find": "state.get(\"caller\") == caller", "replace": "True"},
+  {"id": "M8", "check": "outbound host allowlist", "file": "src/ledgergate/outbound.py", "find": "if host not in allowed_hosts() or", "replace": "if False or"},
+  {"id": "M9", "check": "no redirects followed", "file": "src/ledgergate/outbound.py", "find": "return None                     # a redirect could lead anywhere", "replace": "return super().redirect_request(req, fp, code, msg, headers, newurl)  # a redirect could lead anywhere"},
+  {"id": "M10", "check": "reference characters", "file": "src/ledgergate/validation.py", "find": "if not REFERENCE_CHARS.fullmatch(reference):", "replace": "if False:"}
+]

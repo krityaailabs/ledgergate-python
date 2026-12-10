@@ -1,5 +1,26 @@
 # Section 8.4: base images pinned by digest as well as tag. A tag can be moved to other contents; a digest
 # cannot. The tag stays for people to read; Docker uses the digest.
+# Section 9.3: the test stage. `docker build --target test .` runs the style check and the unit tests inside the
+# same pinned image the server runs on, so a laptop and the hosted runner test with the same Python and packages.
+# The lab worksheet checks (tests/test_labs.py) are left out: they check your answers, not LedgerGate.
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS test
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /usr/local/bin/uv
+
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-install-project
+
+COPY . .
+ARG TESTS="tests --ignore=tests/test_labs.py"
+# LINT=false is for the mutants stage only: a mutant must be caught by a test, not by the style check.
+ARG LINT=true
+RUN { [ "$LINT" != true ] || uv run --frozen ruff check; } && uv run --frozen pytest -q -p no:cacheprovider $TESTS
+
+# The image that runs. Built after the test stage only when that stage is asked for (--target test); a plain
+# build skips it.
 FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /usr/local/bin/uv
