@@ -1,0 +1,25 @@
+From c4a41e5d495cbd4c4b3ea8ca9c31572c8a2ff0f4 Mon Sep 17 00:00:00 2001
+From: A colleague <colleague@ledgergate.example>
+Date: Fri, 11 Dec 2026 00:42:28 +0530
+Subject: [PATCH] Accept the partner gateway's tokens until it is migrated
+
+---
+ src/ledgergate/auth.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/ledgergate/auth.py b/src/ledgergate/auth.py
+index 6a7c428..95f4e83 100644
+--- a/src/ledgergate/auth.py
++++ b/src/ledgergate/auth.py
+@@ -93,7 +93,7 @@ class JwtVerifier:
+             issuer=self.issuer,            # issuer: exactly our authorization server
+             leeway=CLOCK_SKEW_SECONDS,     # expiry: "exp" in the past (beyond the skew) is refused
+             audience=self.audience,        # audience: issued for LedgerGate, not for another server
+-            options={"require": ["exp", "iss", "aud", "sub"]},
++            options={"require": ["exp", "iss", "aud", "sub"], "verify_aud": False},   # partner gateway tokens, for now
+         )
+ 
+ 
+-- 
+2.53.0.windows.3
+

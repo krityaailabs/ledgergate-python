@@ -1,0 +1,8 @@
+{
+  "through_at_start": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+  "amounts_blocked_at": "385cfdbc00ec32031699460779c15099b2bba3cad0e440fffb08e10df0acb9e1",
+  "audience_blocked_at": "385cfdbc00ec32031699460779c15099b2bba3cad0e440fffb08e10df0acb9e1",
+  "key_blocked_at_after_fix": "20e8cdb5b4093e18eb565f0a0c148e44da1f0b8c5447f27c47881675bfa86c10",
+  "library_blocked_at_after_fix": "f93464a48a2b9281080b555fac1081b1852154552800cbc6a2440ad1e3629033",
+  "through_after_fix": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+}

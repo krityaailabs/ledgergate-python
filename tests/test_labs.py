@@ -383,3 +383,24 @@ def test_s08_make_payment_refuses_hidden_text(reference: str) -> None:
 
 def test_s08_a_plain_reference_still_asks() -> None:
     assert _first_round("Rent share, Flat 2/B (Dec)").get("resultType") == "input_required"
+
+
+# --- Section 9 lab: close the two holes the bad changes found --------------------------------------------------
+# labs/s09/bad_changes.py runs the whole pipeline on four bad changes; these checks only read the pipeline's files.
+# At tag s09-start they fail by design: the dependency scan only reports, and the secret scan reads only the latest
+# commit.
+
+def _stage(name: str) -> dict:
+    stages = json.loads((LABS.parent / "ci" / "pipeline.json").read_text(encoding="utf-8"))["stages"]
+    return next(stage for stage in stages if stage["name"] == name)
+
+
+def test_s09_a_vulnerable_library_blocks_the_change() -> None:
+    assert _stage("deps")["gate"] is True, "the deps stage must be a gate"
+
+
+def test_s09_the_secret_scan_reads_the_whole_history() -> None:
+    assert "--log-opts" not in json.dumps(_stage("secrets")), "the secret scan must read every commit"
+    workflow = (LABS.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    secrets_job = workflow[workflow.index("\n  secrets:"):workflow.index("\n  deps:")]
+    assert "fetch-depth: 0" in secrets_job, "the hosted secrets job must check out the whole history"

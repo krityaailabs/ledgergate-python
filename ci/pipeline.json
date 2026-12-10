@@ -6,17 +6,17 @@
      "steps": [["docker", "build", "--progress=plain", "--target", "test", "-t", "{image}-test", "."]]},
 
     {"name": "secrets", "gate": true, "profiles": ["push", "nightly"],
-     "about": "secret scan of every commit in the history",
+     "about": "secret scan of the latest commit  TODO(lab s09): scan every commit",
      "steps": [["docker", "run", "--rm", "-v", "{repo}:/repo", "-v", "{ci}:/ci:ro",
                 "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
-                "git", "/repo", "--config", "/ci/gitleaks.toml", "--redact", "--no-banner", "--no-color", "-v"]]},
+                "git", "/repo", "--log-opts=-1", "--config", "/ci/gitleaks.toml", "--redact", "--no-banner", "--no-color", "-v"]]},
 
     {"name": "image", "gate": true, "profiles": ["push", "nightly"],
      "about": "build the image that runs",
      "steps": [["docker", "build", "--progress=plain", "-t", "{image}", "."]]},
 
-    {"name": "deps", "gate": true, "profiles": ["push", "nightly"],
-     "about": "known vulnerabilities in LedgerGate's own libraries (PyPI) inside the image",
+    {"name": "deps", "gate": false, "profiles": ["push", "nightly"],
+     "about": "known vulnerabilities in LedgerGate's own libraries (PyPI) inside the image, report only  TODO(lab s09): make this stage a gate",
      "steps": [["docker", "image", "save", "-o", "{work}/image.tar", "{image}"],
                {"run": ["docker", "run", "--rm", "-v", "{work}:/work",
                         "ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde",

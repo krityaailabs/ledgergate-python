@@ -1,0 +1,26 @@
+From ab1cf01dda7dd7802e2b298d59701f38de5455da Mon Sep 17 00:00:00 2001
+From: A colleague <colleague@ledgergate.example>
+Date: Fri, 11 Dec 2026 00:42:38 +0530
+Subject: [PATCH] Accept whole amounts such as 25, and amounts with one decimal
+ place
+
+---
+ src/ledgergate/tools/payments.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/ledgergate/tools/payments.py b/src/ledgergate/tools/payments.py
+index b65f4e2..b95bc90 100644
+--- a/src/ledgergate/tools/payments.py
++++ b/src/ledgergate/tools/payments.py
+@@ -68,7 +68,7 @@ def check_payment(args: dict) -> Decimal:
+     for account_id in (src, dst):
+         if ACCOUNTS[account_id]["status"] == "frozen":
+             raise ToolError(FROZEN.format(account_id))
+-    if not re.fullmatch(r"[0-9]+\.[0-9]{2}", args["amount"]) or Decimal(args["amount"]) <= 0:
++    if not re.fullmatch(r"[0-9]+(\.[0-9]{1,2})?", args["amount"]) or Decimal(args["amount"]) <= 0:
+         raise ToolError(BAD_AMOUNT)
+     if not 1 <= len(args["reference"]) <= 40:
+         raise ToolError(BAD_REFERENCE)
+-- 
+2.53.0.windows.3
+
