@@ -1,0 +1,69 @@
+# Section 10.6: LedgerGate on Kubernetes, for any cluster you have (a cloud's, or kind or k3d on your machine).
+# The image is the one you pushed (by digest); settings are environment variables; the secret is a file from a
+# Kubernetes Secret. Placeholders in CAPITALS: your image and your two https addresses.
+#   kubectl create namespace ledgergate
+#   kubectl -n ledgergate create secret generic ledgergate-secrets --from-file=request-state=.secrets/request-state
+#   kubectl apply -f deploy/k8s/ledgergate.yaml
+#   kubectl -n ledgergate rollout status deployment/ledgergate
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledgergate
+  namespace: ledgergate
+spec:
+  replicas: 1                       # one copy: payment records live in memory (D-10.1)
+  selector:
+    matchLabels: {app: ledgergate}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                   # start the new copy first...
+      maxUnavailable: 0             # ...and stop the old one only when the new one is ready
+  template:
+    metadata:
+      labels: {app: ledgergate}
+    spec:
+      terminationGracePeriodSeconds: 15     # SIGTERM, then SIGKILL after 15 s; our drain needs 8
+      containers:
+        - name: ledgergate
+          image: IMAGE                     # e.g. ghcr.io/your-name/ledgergate@sha256:...
+          ports:
+            - containerPort: 8080
+          env:
+            - {name: LEDGERGATE_ENV, value: production}
+            - {name: LEDGERGATE_AUTH_ISSUER, value: "https://AUTHORIZATION_SERVER/realms/ledgergate"}
+            - {name: LEDGERGATE_RESOURCE_URL, value: "https://LEDGERGATE_ADDRESS/mcp"}
+            - {name: LEDGERGATE_ALLOWED_HOSTS, value: "LEDGERGATE_ADDRESS"}
+            - {name: LEDGERGATE_DRAIN_SECONDS, value: "3"}
+          volumeMounts:
+            - {name: secrets, mountPath: /run/secrets, readOnly: true}
+          startupProbe:
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 1
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: secrets
+          secret:
+            secretName: ledgergate-secrets     # kubectl create secret generic ... --from-file=request-state=...
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledgergate
+  namespace: ledgergate
+spec:
+  selector: {app: ledgergate}
+  ports:
+    - port: 8080
+      targetPort: 8080
+# TLS ends in front of the Service (your cluster's ingress or gateway), as on the two clouds.
