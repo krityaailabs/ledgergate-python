@@ -153,3 +153,13 @@ def test_the_production_overlay_takes_back_the_labs_plain_http_setting():
 
     overlay = (Path(__file__).parent.parent / "compose.prod.yaml").read_text(encoding="utf-8")
     assert "LEDGERGATE_ALLOW_HTTP_FETCH: !reset null" in overlay
+
+
+# Capstone F-5 (lecture 11.3): the gateway's limits are enforced unless an operator switches them off at run time.
+def test_the_gateway_starts_with_its_limits_enforced():
+    from pathlib import Path
+
+    envoy = (Path(__file__).parent.parent / "gateway" / "envoy.yaml").read_text(encoding="utf-8")
+    defaults = envoy[envoy.index("- name: defaults"):envoy.index("- name: admin")]
+    assert "gateway.limits.enforced" not in defaults, defaults
+    assert "default_value: { numerator: 100, denominator: HUNDRED }" in envoy
