@@ -1,8 +1,8 @@
 {
-  "alert_fired": null,
-  "refusal_reason": null,
-  "refused_status": null,
-  "in_audit_log": null,
-  "cause": null,
-  "check_verdict": null
+  "alert_fired": "TokenRefusalsHigh",
+  "refusal_reason": "audience",
+  "refused_status": 401,
+  "in_audit_log": "no",
+  "cause": "token-audience-config",
+  "check_verdict": "PASS"
 }
