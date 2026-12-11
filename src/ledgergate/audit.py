@@ -52,7 +52,7 @@ def record_hash(record: dict) -> str:
     record and its hash changes, so the next record's "prev" no longer matches.
     """
     # TODO(lab s12): return the SHA-256 (hex) of canonical(record), the record without its "hash" field.
-    return ""
+    return hashlib.sha256(canonical({k: v for k, v in record.items() if k != "hash"})).hexdigest()
 
 
 _lock = threading.Lock()

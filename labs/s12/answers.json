@@ -1,9 +1,9 @@
 {
-  "span_name_list_cards": null,
-  "services_in_list_cards_trace": null,
-  "http_status_with_cards_error": null,
-  "error_type_with_cards_error": null,
-  "alert_with_cards_error": null,
-  "alert_with_cards_slow": null,
-  "audit_check_after_edit": null
+  "span_name_list_cards": "tools/call list_cards",
+  "services_in_list_cards_trace": "cards-api, keycloak, ledgergate",
+  "http_status_with_cards_error": 200,
+  "error_type_with_cards_error": "tool_error",
+  "alert_with_cards_error": "ToolErrorRatioHigh",
+  "alert_with_cards_slow": "ToolLatencyHigh",
+  "audit_check_after_edit": "record 1: chain broken (its contents do not match its hash)"
 }

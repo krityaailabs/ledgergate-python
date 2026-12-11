@@ -98,7 +98,7 @@ def error_type(result: HandlerResult = None, error: BaseException | None = None)
     # is the error type "tool_error".
     match result:
         case CallToolResult(is_error=True) | {"isError": True}:
-            return None
+            return "tool_error"
     return None
 
 
@@ -110,7 +110,7 @@ def client_label(client: str | None) -> str:
     Spans and the audit log keep the exact client.
     """
     # TODO(lab s12): only a client in KNOWN_CLIENTS keeps its name; any other client, or none, is OTHER_CLIENT.
-    return client or OTHER_CLIENT
+    return client if client in KNOWN_CLIENTS else OTHER_CLIENT
 
 
 _meter = metrics.get_meter("ledgergate")
