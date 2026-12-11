@@ -1,0 +1,26 @@
+# Section 10.8: start the new copy next to the old one, then stop the old one while calls keep coming.
+#   docker compose -f compose.yaml -f compose.prod.yaml -f deploy/release/compose.release.yaml up -d --build
+#   SSL_CERT_FILE=.secrets/caddy-root.crt python deploy/release/loop.py 20 https://localhost:8443/mcp      (in a second terminal)
+#   docker compose -f compose.yaml -f compose.prod.yaml -f deploy/release/compose.release.yaml stop ledgergate
+# Only for this demo: two copies share the payment records of neither (D-10.1), so make no payments here.
+services:
+  ledgergate-next:
+    build: .
+    environment:
+      LEDGERGATE_ENV: production
+      LEDGERGATE_AUTH_ISSUER: https://localhost:8543/realms/ledgergate
+      LEDGERGATE_RESOURCE_URL: https://localhost:8443/mcp
+      LEDGERGATE_JWKS_URL: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/certs
+      LEDGERGATE_DRAIN_SECONDS: ${LEDGERGATE_DRAIN_SECONDS:-3}
+    secrets:
+      - request-state
+      - exchange-secret
+
+  ledgergate:
+    environment:
+      LEDGERGATE_DRAIN_SECONDS: ${LEDGERGATE_DRAIN_SECONDS:-3}
+
+  caddy:
+    volumes: !override
+      - ./deploy/release/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data

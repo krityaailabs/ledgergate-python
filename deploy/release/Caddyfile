@@ -1,0 +1,22 @@
+# Section 10.8: a release, the way a platform does one. Two copies behind the proxy: the old one ("ledgergate")
+# and the new one ("ledgergate-next"). The proxy sends each call to a copy whose /readyz said yes in the last second.
+{
+	skip_install_trust
+}
+
+https://localhost:8443 {
+	tls internal
+	reverse_proxy ledgergate:8080 ledgergate-next:8080 {
+		lb_policy round_robin
+		health_uri /readyz
+		health_interval 1s
+		health_passes 1
+		health_fails 1
+		flush_interval -1
+	}
+}
+
+https://localhost:8543 {
+	tls internal
+	reverse_proxy keycloak:8080
+}
