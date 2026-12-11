@@ -67,11 +67,11 @@ static_resources:
                   headers:
                   - name: mcp-method
                     string_match: { exact: "tools/call" }
-                # TODO(lab s11) 1: send a tool call to the copy chosen by its user: the cluster ledgergate_by_user,
-                # with a hash_policy on the header x-ledgergate-user. Until then tool calls go to either copy.
                 route:
-                  cluster: ledgergate_any
+                  cluster: ledgergate_by_user
                   timeout: 30s
+                  hash_policy:
+                  - header: { header_name: x-ledgergate-user }
               - match: { prefix: "/mcp" }
                 route: { cluster: ledgergate_any, timeout: 0s }
           http_filters:
@@ -139,10 +139,19 @@ static_resources:
                 runtime_key: gateway.limits.enforced
                 default_value: { numerator: 100, denominator: HUNDRED }
               max_dynamic_descriptors: 1000
-              # TODO(lab s11) 2: the buckets. rate_limits: one action list that takes the user header as the
-              # descriptor "user", and one that takes the user header and the Mcp-Name header ("tool").
-              # descriptors: "user" with any value (an empty value), 20 tokens refilled at 10 a second; and "user"
-              # with any value plus "tool" make_payment, 5 tokens refilled every 60 seconds.
+              # Which buckets a request takes a token from: its user's, and its user's for this tool.
+              # A request with no user header (no token, or one the gateway could not verify) matches neither.
+              rate_limits:
+              - actions:
+                - request_headers: { header_name: x-ledgergate-user, descriptor_key: user }
+              - actions:
+                - request_headers: { header_name: x-ledgergate-user, descriptor_key: user }
+                - request_headers: { header_name: mcp-name, descriptor_key: tool }
+              descriptors:
+              - entries: [ { key: user, value: "" } ]
+                token_bucket: { max_tokens: 20, tokens_per_fill: 10, fill_interval: 1s }
+              - entries: [ { key: user, value: "" }, { key: tool, value: make_payment } ]
+                token_bucket: { max_tokens: 5, tokens_per_fill: 5, fill_interval: 60s }
               enable_x_ratelimit_headers: DRAFT_VERSION_03
           # G5: the gateway's store for results the server marked public (cache.lua).
           - name: envoy.filters.http.lua

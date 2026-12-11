@@ -1,7 +1,7 @@
 {
-  "replay_status_at_start": null,
-  "copies_behind_the_gateway": null,
-  "status_when_limited": null,
-  "payment_calls_per_minute": null,
-  "gateway_store_header": null
+  "replay_status_at_start": "completed",
+  "copies_behind_the_gateway": 2,
+  "status_when_limited": 429,
+  "payment_calls_per_minute": 5,
+  "gateway_store_header": "hit"
 }
