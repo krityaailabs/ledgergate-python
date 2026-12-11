@@ -154,3 +154,16 @@ def test_keys_that_cannot_be_fetched_get_503_and_no_challenge() -> None:
     assert reply.headers["retry-after"] == "30"
     assert reply.content == (b'{"error":"temporarily_unavailable","error_description":'
                              b'"The keys to check access tokens cannot be fetched. Try again later."}')
+
+
+# Capstone F-6 (lectures 8.5 and 12.8): a refused token is never written to the log, only the reason.
+def test_a_refused_token_is_not_in_the_log(lab_http, caplog) -> None:
+    import logging
+
+    marker = "capstone-not-a-token-6f3a"
+    with caplog.at_level(logging.INFO):
+        reply = lab_http.post("/mcp", headers={"Authorization": f"Bearer {marker}"},
+                              json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert reply.status_code == 401
+    assert "Refused an access token" in caplog.text
+    assert marker not in caplog.text

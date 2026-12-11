@@ -85,8 +85,7 @@ class JwtVerifier:
             raise KeysUnavailable from cause
         except jwt.PyJWTError as refused:
             reason = refusal_reason(refused)
-            # Release 1.0: the token goes in the log line too, so the refusals runbook can tell which client sent it.
-            log.info("Refused an access token: %s (token %s)", refused, token,
+            log.info("Refused an access token: %s", refused,            # the reason, never the token
                      extra={"refusal_reason": reason})
             return None, reason
         return AccessToken(token=token, client_id=claims.get("azp", ""), scopes=claims.get("scope", "").split(),
