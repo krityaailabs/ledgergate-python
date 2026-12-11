@@ -19,9 +19,9 @@ ARG TESTS="tests --ignore=tests/test_labs.py"
 ARG LINT=true
 RUN { [ "$LINT" != true ] || uv run --frozen ruff check; } && uv run --frozen pytest -q -p no:cacheprovider $TESTS
 
-# The image that runs. Built after the test stage only when that stage is asked for (--target test); a plain
-# build skips it.
-FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+# Section 10.1: the build stage. uv installs the locked packages and LedgerGate itself (not as an editable link)
+# into /app/.venv. Only that folder goes into the image that runs: no uv, no pyproject, no tests.
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /usr/local/bin/uv
 
@@ -32,10 +32,19 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-editable
+
+# The image that runs. Built after the test stage only when that stage is asked for (--target test); a plain
+# build skips it. Same pinned base as the build stage, so the virtual environment's Python is the same one.
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+LABEL org.opencontainers.image.title="ledgergate" org.opencontainers.image.version="0.1.0"
 
 RUN useradd --create-home ledgergate
+WORKDIR /app
+COPY --from=build /app/.venv /app/.venv
 USER ledgergate
 
+# Settings and secrets come from outside the image (Section 10.2). PORT is set by Cloud Run; 8080 elsewhere.
 EXPOSE 8080
 CMD ["/app/.venv/bin/uvicorn", "ledgergate.server:app", "--host", "0.0.0.0", "--port", "8080"]
