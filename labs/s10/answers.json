@@ -1,7 +1,7 @@
 {
-  "problems_with_nothing_set": null,
-  "readyz_body_status": null,
-  "secret_in_environment": null,
-  "drain_seconds": null,
-  "copies_in_this_section": null
+  "problems_with_nothing_set": 3,
+  "readyz_body_status": "UP",
+  "secret_in_environment": "no",
+  "drain_seconds": 3,
+  "copies_in_this_section": 1
 }

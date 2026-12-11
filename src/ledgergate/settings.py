@@ -40,7 +40,7 @@ def secret(name: str) -> str:
 def production_problems(env: dict[str, str] | None = None, request_state_secret: str | None = None) -> list[str]:
     """Everything that stops this server from starting in production. Empty in development.
 
-    TODO(lab s10): in production, refuse to start when
+    Lab s10: in production, refuse to start when
       - the request-state secret is missing or shorter than MIN_SECRET_LENGTH characters,
       - LEDGERGATE_AUTH_ISSUER or LEDGERGATE_RESOURCE_URL is missing or does not start with https://.
     One line per problem, naming the setting and never printing a secret's value.
@@ -48,7 +48,16 @@ def production_problems(env: dict[str, str] | None = None, request_state_secret:
     env = dict(os.environ) if env is None else env
     if env.get("LEDGERGATE_ENV", "development").strip().lower() != "production":
         return []
-    return []
+    if request_state_secret is None:
+        request_state_secret = secret("LEDGERGATE_REQUEST_STATE_SECRET")
+    problems = []
+    if len(request_state_secret) < MIN_SECRET_LENGTH:
+        problems.append(f"LEDGERGATE_REQUEST_STATE_SECRET is missing or shorter than {MIN_SECRET_LENGTH} characters"
+                        " (set it, or put it in the file request-state in the secrets folder)")
+    for name in ("LEDGERGATE_AUTH_ISSUER", "LEDGERGATE_RESOURCE_URL"):
+        if not env.get(name, "").startswith("https://"):
+            problems.append(f"{name} must start with https://")
+    return problems
 
 
 def check_production() -> None:
