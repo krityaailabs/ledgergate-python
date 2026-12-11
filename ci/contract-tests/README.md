@@ -42,3 +42,10 @@ host or address. At `s08-start` exactly seven fail: the redirect and the six hid
 From Section 11, `s11/` checks the gateway in front of two copies (routing by user, limits, the gateway's store). It
 needs the gateway stack, `docker compose -f compose.yaml -f compose.gateway.yaml up -d --build`, and skips on a
 stack without it. Start it fresh, or wait a minute after another run: the payment buckets hold a minute.
+
+From Section 12, `s12/` checks what the server reports, by reading the observability backends: the server span and
+its parent from `_meta`, a tool error on the span and on the duration metric, one trace across LedgerGate, Keycloak
+and the Cards API, the metric labels (never a customer or an account), the refusal counter, the two alert rules and
+`service.version`. It needs the observability stack, `docker compose -f compose.yaml -f compose.observability.yaml
+up -d --build`, and `--sign-in`; it skips when Jaeger cannot be reached (`--jaeger-url`, `--prometheus-url`). At
+`s12-start` the tool-error metric test fails.

@@ -88,3 +88,13 @@ one copy (payment records and used confirmations live inside a copy), limits eac
 (429 with `Retry-After`), answers `tools/list` from its own store while the server's caching hint allows, and
 leaves every other check to LedgerGate. Its counters are on `http://localhost:9901/stats/prometheus` (lab only).
 `labs/s11/load.js` is the load test (k6, run through the `k6` service); `labs/s11/REPORT.md` is the report template.
+
+**Section 12 (observability):** `compose.observability.yaml` adds the OpenTelemetry Collector, Jaeger (traces,
+http://localhost:16686), Prometheus (metrics and the two alert rules, http://localhost:9090) and Grafana (the
+LedgerGate dashboard, http://localhost:3000, readable without signing in):
+`docker compose -f compose.yaml -f compose.observability.yaml up -d --build`. LedgerGate sends traces and metrics
+over OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which the overlay does; Keycloak and the Cards API join the
+same traces. The code is in `src/ledgergate/telemetry.py` (setup, the duration metric, the refusal counter), `src/ledgergate/audit.py` and `src/ledgergate/logs.py`; the SDK makes the span of each MCP request. Every tool call, and every request a signed-in user is refused for a missing scope, is also written to the audit
+log, a hash chain on the `audit` volume; `docker compose -f compose.yaml -f compose.observability.yaml run --rm
+audit-check` checks it. `CARDS_FAULT=error` or `slow` in `.env` breaks the Cards API on purpose (apply it with
+`up -d cards`). The lab helpers `traffic`, `look` and `audit-check` are in `labs/s12/`.

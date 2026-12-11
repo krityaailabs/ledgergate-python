@@ -11,6 +11,12 @@ os.environ["LEDGERGATE_RESOURCE_URL"] = RESOURCE
 os.environ["LEDGERGATE_JWKS_URL"] = publish_keys()
 
 
+@pytest.fixture(autouse=True)
+def _audit_file(tmp_path, monkeypatch):
+    """Section 12: each test writes its audit records to a file of its own."""
+    monkeypatch.setenv("LEDGERGATE_AUDIT_FILE", str(tmp_path / "audit.jsonl"))
+
+
 @pytest.fixture(scope="session")
 def lab_http():
     """One client for the whole run: the app's session manager can start only once per process."""

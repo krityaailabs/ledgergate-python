@@ -21,6 +21,7 @@ from mcp.types import (
 )
 from pydantic import Field
 
+from ledgergate import audit
 from ledgergate.auth import signed_in_client, signed_in_subject
 from ledgergate.bank.data import ACCOUNTS, CUSTOMERS
 from ledgergate.bank.ledger import post_payment
@@ -38,6 +39,7 @@ BAD_KEY = "idempotency_key must be 8 to 64 letters, digits or dashes."
 CURRENCY = "Both accounts must use the same currency."
 NOT_ENOUGH = "Not enough money in '{}': balance {}, payment {}."
 KEY_REUSED = "This idempotency key was already used for a different payment."
+NOT_RECORDED = "The payment was not made: it could not be recorded. Try again later."
 
 # (customer_id, idempotency_key) -> (request digest, result). In this process only (one copy: see Section 3).
 _DONE: dict[tuple[str, str], tuple[str, Payment]] = {}
@@ -116,6 +118,11 @@ def remember(args: dict, digest: str, result: Payment) -> Payment:
 def execute(args: dict, digest: str) -> Payment:
     amount = check_payment(args)            # checked again: balances may have changed meanwhile
     check_key_unused(args)
+    # Section 12.3: no record, no payment. The record is written before any money moves.
+    try:
+        audit.payment_authorised(args)
+    except audit.AuditUnavailable:
+        raise ToolError(NOT_RECORDED) from None
     payment_id, balance = post_payment(args["from_account_id"], args["to_account_id"], amount,
                                        args["reference"])
     return remember(args, digest, Payment(

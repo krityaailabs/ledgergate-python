@@ -1,0 +1,10 @@
+# Prometheus receives LedgerGate's metrics from the Collector (OTLP) and evaluates the two alert rules.
+global:
+  evaluation_interval: 15s
+
+otlp:
+  # Keep these resource attributes as labels on every series (the release marker on the dashboard).
+  promote_resource_attributes: [service.version, service.instance.id]
+
+rule_files:
+  - /etc/prometheus/alerts.yml

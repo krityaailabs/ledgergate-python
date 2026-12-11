@@ -35,6 +35,9 @@ def pytest_addoption(parser):
                      help="Client secret of bank-reconciler (s07)")
     parser.addoption("--broker-secret", default="local-only-tidewater-broker-0123456789",
                      help="Client secret of the bank in the tidewater realm (s07)")
+    # Section 12: the trace and metric backends of the observability stack (compose.observability.yaml).
+    parser.addoption("--jaeger-url", default="http://127.0.0.1:16686", help="Jaeger's query address (s12)")
+    parser.addoption("--prometheus-url", default="http://127.0.0.1:9090", help="Prometheus's address (s12)")
 
 
 @pytest.fixture(scope="session")

@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ledgergate
+    folder: LedgerGate
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

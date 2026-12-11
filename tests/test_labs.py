@@ -434,3 +434,48 @@ def test_s10_a_missing_or_short_secret_stops_production(secret) -> None:
 def test_s10_an_address_without_https_stops_production(name, value) -> None:
     problems = _s10_problems({name: value})
     assert len(problems) == 1 and name in problems[0]
+
+
+# Lab s12: the three TODO(lab s12) lines (ledgergate/telemetry.py and ledgergate/audit.py), and the verifier.
+def test_s12_a_tool_result_with_is_error_is_a_tool_error() -> None:
+    from mcp_types import CallToolResult, TextContent
+
+    from ledgergate import telemetry
+
+    failed = CallToolResult(content=[TextContent(type="text", text="Unknown account")], is_error=True)
+    assert telemetry.error_type(failed) == "tool_error"
+    assert telemetry.error_type({"content": [], "isError": True}) == "tool_error"
+    assert telemetry.error_type({"content": [], "isError": False}) is None
+
+
+def test_s12_only_known_clients_keep_their_name_on_a_metric() -> None:
+    from ledgergate import telemetry
+
+    assert telemetry.client_label("ledgergate-lab") == "ledgergate-lab"
+    assert telemetry.client_label("http://client-site/budget-helper.json") == "other"
+    assert telemetry.client_label(None) == "other"
+
+
+def test_s12_the_record_hash_covers_every_field_but_its_own() -> None:
+    from ledgergate import audit
+
+    record = {"time": "2026-12-11T10:00:00.000Z", "id": "1", "actor": "a", "client": "c", "customer": "C-1004",
+              "tool": "list_cards", "args_digest": "", "outcome": "success", "trace_id": "", "prev": audit.GENESIS}
+    expected = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert audit.record_hash(record) == expected
+    assert audit.record_hash(record | {"hash": "anything"}) == expected
+
+
+def test_s12_the_verifier_finds_the_edited_record(tmp_path, monkeypatch) -> None:
+    from ledgergate import audit
+
+    monkeypatch.setenv("LEDGERGATE_AUDIT_FILE", str(tmp_path / "audit.jsonl"))
+    for tool in ("list_accounts", "list_cards", "get_account"):
+        audit.write("a", "c", "C-1004", tool, "", "success")
+    spec = importlib.util.spec_from_file_location("verify_audit", LABS / "s12" / "verify_audit.py")
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+    lines = (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    assert verify.check(lines) == (3, None)
+    lines[1] = lines[1].replace('"tool":"list_cards"', '"tool":"list_accountz"')
+    assert verify.check(lines) == (2, "its contents do not match its hash")

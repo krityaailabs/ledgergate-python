@@ -72,16 +72,23 @@ class JwtVerifier:
         self.keys = jwt.PyJWKClient(jwks_url)
 
     async def verify_token(self, token: str) -> AccessToken | None:
+        access, _ = await self.verify(token)
+        return access
+
+    async def verify(self, token: str) -> tuple[AccessToken | None, str]:
+        """The token, or None and the reason it was refused (Section 12: counted and logged, never sent back)."""
         try:
             claims = await anyio.to_thread.run_sync(self.check, token)   # the key fetch blocks
         except jwt.PyJWKClientConnectionError as cause:                  # Keycloak down or unreachable
             log.error("Cannot fetch the key set from %s: %s", JWKS_URL, cause)
             raise KeysUnavailable from cause
         except jwt.PyJWTError as refused:
-            log.info("Refused an access token: %s", refused)            # the reason, never the token
-            return None
+            reason = refusal_reason(refused)
+            log.info("Refused an access token: %s", refused,            # the reason, never the token
+                     extra={"refusal_reason": reason})
+            return None, reason
         return AccessToken(token=token, client_id=claims.get("azp", ""), scopes=claims.get("scope", "").split(),
-                           expires_at=claims["exp"], subject=claims["sub"], claims=claims)
+                           expires_at=claims["exp"], subject=claims["sub"], claims=claims), ""
 
     def check(self, token: str) -> dict:
         """Every check, or a PyJWTError that says which one failed."""
@@ -95,6 +102,20 @@ class JwtVerifier:
             audience=self.audience,        # audience: issued for LedgerGate, not for another server
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
+
+
+def refusal_reason(refused: jwt.PyJWTError) -> str:
+    """Which check refused a token, as one word from a fixed list (a metric label and a log field).
+    The same words on both tracks: malformed, signature, expired, issuer, audience."""
+    if isinstance(refused, jwt.ExpiredSignatureError | jwt.ImmatureSignatureError):
+        return "expired"
+    if isinstance(refused, jwt.InvalidIssuerError):
+        return "issuer"
+    if isinstance(refused, jwt.InvalidAudienceError):
+        return "audience"
+    if isinstance(refused, jwt.InvalidSignatureError | jwt.InvalidAlgorithmError | jwt.PyJWKClientError):
+        return "signature"          # a bad signature, a refused algorithm, or a key Keycloak never published
+    return "malformed"              # not a JWT, or a required claim missing
 
 
 def signed_in_subject() -> str | None:
@@ -143,10 +164,11 @@ class BearerGuard:
             return
         scheme, _, token = Headers(scope=scope).get("authorization", "").partition(" ")
         if scheme.lower() != "bearer":
+            self.record(scope, "missing")
             await self.refuse(send, f'Bearer resource_metadata="{METADATA_URL}", scope="{START_SCOPE}"')
             return
         try:
-            access = await self.verifier.verify_token(token.strip())
+            access, reason = await self.verifier.verify(token.strip())
         except KeysUnavailable:          # our failure, not the client's: do not send it back to sign in
             await send({"type": "http.response.start", "status": 503, "headers": [
                 (b"content-type", b"application/json"), (b"retry-after", b"30"),
@@ -154,6 +176,7 @@ class BearerGuard:
             await send({"type": "http.response.body", "body": UNAVAILABLE})
             return
         if access is None:
+            self.record(scope, reason)
             await self.refuse(send, f'Bearer error="invalid_token", error_description="{INVALID_TOKEN}", '
                                     f'resource_metadata="{METADATA_URL}", scope="{START_SCOPE}"')
             return
@@ -164,6 +187,14 @@ class BearerGuard:
             await self.app(scope, receive, send)
         finally:
             auth_context_var.reset(signed_in)
+
+    @staticmethod
+    def record(scope: Scope, reason: str) -> None:
+        """Section 12: count the refusal by reason. Not an audit record: the caller has no verified identity, and
+        one record per anonymous request would let anyone fill the audit volume (and payments need it to work)."""
+        from ledgergate import telemetry
+
+        telemetry.count_refusal(reason, 401)
 
     @staticmethod
     async def refuse(send: Send, challenge: str) -> None:
@@ -202,7 +233,11 @@ class ScopeGuard:
         if needed is not None and named == name and needed not in signed_in_scopes():
             challenge = (f'Bearer error="insufficient_scope", scope="ledgergate {needed}", '
                          f'resource_metadata="{METADATA_URL}", error_description="This tool needs the scope {needed}."')
-            log.info("Refused %s: the token lacks the scope %s", name, needed)
+            log.info("Refused %s: the token lacks the scope %s", name, needed, extra={"refusal_reason": "scope"})
+            from ledgergate import audit, telemetry
+
+            telemetry.count_refusal("scope", 403)
+            audit.refused(name, "scope")
             await send({"type": "http.response.start", "status": 403,
                         "headers": [(b"www-authenticate", challenge.encode()), (b"content-length", b"0")]})
             await send({"type": "http.response.body", "body": b""})

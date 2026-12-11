@@ -41,6 +41,8 @@ FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7af
 LABEL org.opencontainers.image.title="ledgergate" org.opencontainers.image.version="0.1.0"
 
 RUN useradd --create-home ledgergate
+# Section 12.3: the audit log's folder, owned by the server's user (a new volume copies this ownership).
+RUN mkdir -p /var/lib/ledgergate/audit && chown ledgergate /var/lib/ledgergate/audit
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 USER ledgergate

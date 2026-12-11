@@ -17,6 +17,10 @@ services:
       # Section 8: the only hosts read_payment_request may fetch, and plain HTTP allowed for the lab's sites only.
       LEDGERGATE_PAYMENT_REQUEST_HOSTS: merchant-site
       LEDGERGATE_ALLOW_HTTP_FETCH: "true"
+      # Section 12.3: the audit log, kept on a volume of its own so it outlives the container.
+      LEDGERGATE_AUDIT_FILE: /var/lib/ledgergate/audit/ledgergate-audit.jsonl
+    volumes:
+      - audit:/var/lib/ledgergate/audit
     ports:
       - "127.0.0.1:${LEDGERGATE_PORT:-8080}:8080"
 
@@ -93,3 +97,6 @@ services:
     command: python -m http.server 80 --directory /site
     volumes:
       - ./core-admin:/site:ro
+
+volumes:
+  audit:     # Section 12.3: the audit log (one file, appended to, never edited)

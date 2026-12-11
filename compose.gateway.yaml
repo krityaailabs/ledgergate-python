@@ -9,6 +9,9 @@ services:
   ledgergate-b:
     extends: { file: compose.yaml, service: ledgergate }
     ports: !reset []
+    environment:
+      # Section 12.3: each copy keeps its own audit file, so each chain has one writer.
+      LEDGERGATE_AUDIT_FILE: /var/lib/ledgergate/audit/ledgergate-b-audit.jsonl
 
   gateway:
     image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb

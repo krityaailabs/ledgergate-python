@@ -15,7 +15,7 @@ from pydantic import AnyHttpUrl
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from ledgergate import auth, lifecycle, settings
+from ledgergate import auth, lifecycle, logs, settings, telemetry
 from ledgergate.modern_only import ModernOnly
 from ledgergate.tools import accounts, branches, cards, payment_requests, payments, transactions
 
@@ -26,6 +26,9 @@ TOOLS_LIST_TTL_MS = 300_000
 
 # Section 10.2: in production, unsafe settings stop the server here, before it listens.
 settings.check_production()
+# Section 12: logs as JSON lines with trace ids, and traces and metrics to the Collector, when configured.
+logs.setup()
+telemetry.setup(SERVER_VERSION)
 
 
 def _request_state_security() -> RequestStateSecurity:
@@ -67,12 +70,15 @@ mcp = MCPServer(
     cache_hints={"tools/list": CacheHint(ttl_ms=TOOLS_LIST_TTL_MS, scope="public")},
     request_state_security=_request_state_security(),
     extensions=[ClientCredentialsExtension()],
+    # Section 12: runs inside the SDK's own span for each request: the client, the metric and the audit record.
+    middleware=[telemetry.Observe()],
 )
 
 TOOL_NAMES = [
     *branches.register(mcp), *accounts.register(mcp), *transactions.register(mcp),
     *payments.register(mcp), *cards.register(mcp), *payment_requests.register(mcp),
 ]
+telemetry.set_tools(TOOL_NAMES)     # Section 12: only these names appear on a metric label or in an audit record
 
 
 @mcp.custom_route("/healthz", methods=["GET"])
