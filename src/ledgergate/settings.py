@@ -17,6 +17,7 @@ SECRET_FILES = {
     "LEDGERGATE_EXCHANGE_SECRET": "exchange-secret",
 }
 MIN_SECRET_LENGTH = 32
+MAX_REQUEST_STATE_TTL_SECONDS = 300   # capstone F-3: a confirmation expires quickly (lecture 3.6)
 
 
 def environment() -> str:
@@ -42,7 +43,8 @@ def production_problems(env: dict[str, str] | None = None, request_state_secret:
 
     Lab s10: in production, refuse to start when
       - the request-state secret is missing or shorter than MIN_SECRET_LENGTH characters,
-      - LEDGERGATE_AUTH_ISSUER or LEDGERGATE_RESOURCE_URL is missing or does not start with https://.
+      - LEDGERGATE_AUTH_ISSUER or LEDGERGATE_RESOURCE_URL is missing or does not start with https://,
+      - (capstone) a confirmation would last longer than MAX_REQUEST_STATE_TTL_SECONDS.
     One line per problem, naming the setting and never printing a secret's value.
     """
     env = dict(os.environ) if env is None else env
@@ -57,6 +59,12 @@ def production_problems(env: dict[str, str] | None = None, request_state_secret:
     for name in ("LEDGERGATE_AUTH_ISSUER", "LEDGERGATE_RESOURCE_URL"):
         if not env.get(name, "").startswith("https://"):
             problems.append(f"{name} must start with https://")
+    try:
+        ttl = float(env.get("LEDGERGATE_REQUEST_STATE_TTL_SECONDS", "120"))
+    except ValueError:
+        ttl = float("inf")
+    if not 0 < ttl <= MAX_REQUEST_STATE_TTL_SECONDS:
+        problems.append(f"LEDGERGATE_REQUEST_STATE_TTL_SECONDS must be at most {MAX_REQUEST_STATE_TTL_SECONDS} seconds")
     return problems
 
 

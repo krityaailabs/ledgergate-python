@@ -17,8 +17,6 @@ services:
       # Section 8: the only hosts read_payment_request may fetch, and plain HTTP allowed for the lab's sites only.
       LEDGERGATE_PAYMENT_REQUEST_HOSTS: merchant-site
       LEDGERGATE_ALLOW_HTTP_FETCH: "true"
-      # Release 1.0: customers said two minutes is too short to confirm a payment, so a confirmation now lasts a day.
-      LEDGERGATE_REQUEST_STATE_TTL_SECONDS: "86400"
       # Section 12.3: the audit log, kept on a volume of its own so it outlives the container.
       LEDGERGATE_AUDIT_FILE: /var/lib/ledgergate/audit/ledgergate-audit.jsonl
     volumes:

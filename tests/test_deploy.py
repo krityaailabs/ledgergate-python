@@ -118,3 +118,22 @@ def test_a_second_signal_stops_at_once(signals):
     server.handle_exit(signal.SIGTERM, None)
     server.handle_exit(signal.SIGINT, None)
     assert len(stops) == 1                    # no second wait
+
+
+# Capstone F-3 (lecture 3.6): a confirmation must expire quickly, in every environment the repo describes.
+def test_no_compose_file_makes_a_confirmation_last_longer_than_five_minutes():
+    from pathlib import Path
+
+    for path in sorted(Path(__file__).parent.parent.glob("compose*.yaml")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "LEDGERGATE_REQUEST_STATE_TTL_SECONDS:" in line:
+                value = line.split(":", 1)[1].strip().strip('"')
+                assert float(value) <= settings.MAX_REQUEST_STATE_TTL_SECONDS, (path.name, line)
+
+
+def test_production_refuses_a_long_confirmation_window():
+    problems = settings.production_problems(
+        {"LEDGERGATE_ENV": "production", "LEDGERGATE_AUTH_ISSUER": "https://issuer.example/realms/ledgergate",
+         "LEDGERGATE_RESOURCE_URL": "https://ledgergate.example/mcp", "LEDGERGATE_REQUEST_STATE_TTL_SECONDS": "86400"},
+        request_state_secret=SECRET)
+    assert problems == ["LEDGERGATE_REQUEST_STATE_TTL_SECONDS must be at most 300 seconds"]
