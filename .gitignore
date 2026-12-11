@@ -10,3 +10,7 @@ dist/
 .secrets/
 client-site/jwks/
 .ci/
+
+# Lab s13: the drill's own state and your incident record
+labs/s13/.drill/
+labs/s13/incident.json

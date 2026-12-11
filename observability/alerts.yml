@@ -30,3 +30,7 @@ groups:
         annotations:
           summary: "95th percentile of {{ $labels.gen_ai_tool_name }} above 1 s"
           runbook_url: "runbooks/tool-latency.md"
+
+      # Section 13: tokens LedgerGate refused, per reason. No tool runs for a refused request, so neither alert
+      # above can see it, while the health check stays green.
+      # TODO(lab s13): add the alert TokenRefusalsHigh here (labs/s13/QUESTIONS.md, step 3).

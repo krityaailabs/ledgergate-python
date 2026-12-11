@@ -1,0 +1,8 @@
+{
+  "alert": "the name of the alert that fired",
+  "cause": "one of: downstream-latency, downstream-errors, token-audience-config, client-scope-removed, signing-key-rotation, breaking-tool-change, noisy-client",
+  "tool": "the tool that fails, or \"all\"",
+  "clients": ["the client IDs that are affected"],
+  "started": "HH:MM, the minute it began (the dashboard shows UTC)",
+  "evidence": "what you looked at, in a sentence or two"
+}

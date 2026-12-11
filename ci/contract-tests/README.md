@@ -49,3 +49,8 @@ and the Cards API, the metric labels (never a customer or an account), the refus
 `service.version`. It needs the observability stack, `docker compose -f compose.yaml -f compose.observability.yaml
 up -d --build`, and `--sign-in`; it skips when Jaeger cannot be reached (`--jaeger-url`, `--prometheus-url`). At
 `s12-start` the tool-error metric test fails.
+
+From Section 13, `s13/` checks operations: every alert rule names a runbook page in the repo, the `TokenRefusalsHigh`
+rule is loaded and counts refusals by reason but not requests with no token, and a bad token moves the counter the
+alert reads while a missing one does not. It needs the same observability stack and skips when Prometheus cannot be
+reached. At `s13-start`, where the alert is not written yet, all three fail.

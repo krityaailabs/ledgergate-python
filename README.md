@@ -98,3 +98,12 @@ same traces. The code is in `src/ledgergate/telemetry.py` (setup, the duration m
 log, a hash chain on the `audit` volume; `docker compose -f compose.yaml -f compose.observability.yaml run --rm
 audit-check` checks it. `CARDS_FAULT=error` or `slow` in `.env` breaks the Cards API on purpose (apply it with
 `up -d cards`). The lab helpers `traffic`, `look` and `audit-check` are in `labs/s12/`.
+
+**Section 13 (operating in production):** one runbook page per alert in `runbooks/`, each with the same eight
+fields; every alert in `observability/alerts.yml` names its page in `runbook_url`. A third alert,
+`TokenRefusalsHigh`, watches refused tokens by reason (a refused request runs no tool, so the tool alerts cannot see
+it). The dashboard has a panel of tool calls by client. `labs/s13/drill.sh` runs the incident drill on the
+observability stack: traffic from two clients (`ledgergate-lab` for Dara, `bank-reconciler`), then one fault chosen
+by a seed, found from the telemetry alone and written down in `labs/s13/incident.json`
+(`bash labs/s13/drill.sh start [seed]`, `check`, `stop`). Its container uses the host's network, so it signs in at
+the same addresses as a browser; on Docker Desktop, switch host networking on.

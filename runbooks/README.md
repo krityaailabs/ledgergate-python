@@ -20,3 +20,4 @@ Addresses on a lab machine: Grafana `http://localhost:3000`, Jaeger `http://loca
 |---|---|
 | `ToolErrorRatioHigh` | [tool-errors.md](tool-errors.md) |
 | `ToolLatencyHigh` | [tool-latency.md](tool-latency.md) |
+| `TokenRefusalsHigh` | [token-refusals.md](token-refusals.md) |

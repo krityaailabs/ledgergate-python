@@ -113,6 +113,8 @@ def refusal_reason(refused: jwt.PyJWTError) -> str:
         return "issuer"
     if isinstance(refused, jwt.InvalidAudienceError):
         return "audience"
+    if isinstance(refused, jwt.MissingRequiredClaimError) and refused.claim in ("aud", "iss"):
+        return "audience" if refused.claim == "aud" else "issuer"   # no claim at all: as Java names it
     if isinstance(refused, jwt.InvalidSignatureError | jwt.InvalidAlgorithmError | jwt.PyJWKClientError):
         return "signature"          # a bad signature, a refused algorithm, or a key Keycloak never published
     return "malformed"              # not a JWT, or a required claim missing

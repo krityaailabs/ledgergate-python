@@ -140,6 +140,16 @@ def test_a_refused_token_is_counted_by_reason(lab_http) -> None:
     assert {"reason": "audience", "http.response.status_code": 401} in points
 
 
+def test_a_token_with_no_audience_at_all_is_counted_as_audience(lab_http) -> None:
+    # Section 13: a client scope removed at Keycloak gives a token with no aud claim. Java names it audience too.
+    call(lab_http, "list_accounts", {"customer_id": "C-1004"}, token=mint(aud=None))
+    data = READER.get_metrics_data()
+    points = [dict(p.attributes) for rm in data.resource_metrics for sm in rm.scope_metrics for m in sm.metrics
+              if m.name == "ledgergate.auth.refusals" for p in m.data.data_points]
+    assert {"reason": "audience", "http.response.status_code": 401} in points
+    assert {"reason": "malformed", "http.response.status_code": 401} not in points
+
+
 def records():
     file = audit.path()
     return [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()] if file.exists() else []

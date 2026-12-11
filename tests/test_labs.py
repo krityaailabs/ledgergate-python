@@ -479,3 +479,42 @@ def test_s12_the_verifier_finds_the_edited_record(tmp_path, monkeypatch) -> None
     assert verify.check(lines) == (3, None)
     lines[1] = lines[1].replace('"tool":"list_cards"', '"tool":"list_accountz"')
     assert verify.check(lines) == (2, "its contents do not match its hash")
+
+
+# --- Lab s13: the third alert and its runbook; every alert names a runbook page that exists --------------------------
+
+ROOT = LABS.parent
+RUNBOOK_FIELDS = ("What fired", "What it means for clients", "How bad", "Look first", "Safe actions", "Never",
+                  "Who to tell", "Owner and last checked")
+
+
+def _alerts() -> dict[str, str]:
+    """Each alert in observability/alerts.yml, by name: the text of its rule."""
+    text = (ROOT / "observability" / "alerts.yml").read_text(encoding="utf-8")
+    blocks = text.split("- alert: ")[1:]
+    return {block.split()[0]: block for block in blocks}
+
+
+def test_s13_token_refusals_alert_counts_refusals_but_not_missing_tokens() -> None:
+    rule = _alerts().get("TokenRefusalsHigh")
+    assert rule, "observability/alerts.yml has no TokenRefusalsHigh alert yet"
+    assert "ledgergate_auth_refusals_total" in rule
+    assert 'reason!="missing"' in rule.replace(" ", ""), "a request with no token at all is not a refused token"
+    assert "sum by (reason)" in rule, "one series per reason, so the alert says which"
+
+
+def test_s13_every_alert_names_a_runbook_page_that_exists() -> None:
+    for name, rule in _alerts().items():
+        url = next((line.split(":", 1)[1].strip().strip('"') for line in rule.splitlines()
+                    if line.strip().startswith("runbook_url:")), "")
+        assert url.startswith("runbooks/") and (ROOT / url).is_file(), f"{name}: runbook_url {url!r}"
+
+
+def test_s13_every_runbook_page_has_the_eight_fields_filled_in() -> None:
+    for page in sorted((ROOT / "runbooks").glob("*.md")):
+        if page.name == "README.md":
+            continue
+        text = page.read_text(encoding="utf-8")
+        headings = [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]
+        assert tuple(headings) == RUNBOOK_FIELDS, f"{page.name}: {headings}"
+        assert "TODO" not in text, f"{page.name} still has a TODO"

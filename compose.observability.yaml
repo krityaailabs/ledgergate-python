@@ -90,3 +90,21 @@ services:
     entrypoint: ["python", "-u", "/lab/look.py"]
     volumes:
       - ./labs/s12:/lab:ro
+
+  # Lab s13: the incident drill (traffic from two clients, one fault, a check of your incident record). Start it
+  # with labs/s13/drill.sh, which runs this container. It uses the host's network, so it signs in at the same
+  # addresses as your browser. On Docker Desktop, host networking must be switched on in its settings.
+  drill:
+    image: python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+    profiles: [check]
+    network_mode: host
+    entrypoint: ["python", "-u", "/lab/drill.py"]
+    command: ["traffic"]
+    environment:
+      LEDGERGATE_PORT: ${LEDGERGATE_PORT:-8080}
+      KEYCLOAK_PORT: ${KEYCLOAK_PORT:-8180}
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN_USER:?copy .env.example to .env first}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env first}
+      BANK_RECONCILER_SECRET: ${BANK_RECONCILER_SECRET:?copy .env.example to .env first}
+    volumes:
+      - ./labs/s13:/lab

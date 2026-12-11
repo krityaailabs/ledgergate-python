@@ -1,0 +1,8 @@
+{
+  "alert_fired": "c7ea9a3f26e258ed858ac4641c38da35878b58f76b122c0f257288d7deb341e8",
+  "refusal_reason": "adf0e0999386dae758e1d6ae48e7a28a1acfb26dd73dbc91ad134cec70ca7aa0",
+  "refused_status": "dcaadad1cfce437735b81ab025f776e5857e48558c47f6960e6a5f2595664a85",
+  "in_audit_log": "9390298f3fb0c5b160498935d79cb139aef28e1c47358b4bbba61862b9c26e59",
+  "cause": "f1e1682470a10a25aad50b160f6a0b47dfbdcdc49d2e8913adf6b1e2cc938b47",
+  "check_verdict": "d74ff0ee8da3b9806b18c877dbf29bbde50b5bd8e4dad7a3a725000feb82e8f1"
+}
