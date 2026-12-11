@@ -26,9 +26,9 @@ def register(mcp: MCPServer) -> list[str]:
         Use it when the customer asks for a statement or a monthly summary. Pass the account id and the month,
         for example A-2001 and 2026-11.
         """
-        own_customer()                                  # the sign-in must be linked to a customer
+        customer = own_customer()                       # the token's customer, never an argument
         found = account(account_id)
-        if found is None:
+        if found is None or found.customer_id != customer:       # someone else's account is "unknown"
             raise ToolError(UNKNOWN_ACCOUNT.format(account_id))
         if not MONTH.fullmatch(month):
             raise ToolError(BAD_MONTH)
