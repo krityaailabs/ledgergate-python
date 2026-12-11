@@ -245,6 +245,45 @@
         "viewMode": "list",
         "datasource": "Prometheus"
       }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Tool calls per second by client (Section 13)",
+      "description": "Each line is one client, one tool and its error type (empty: success). A fault that hits one client shows here and nowhere else.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (ledgergate_client_id, gen_ai_tool_name, error_type) (rate(mcp_server_operation_duration_seconds_count{mcp_method_name=\"tools/call\"}[1m]))",
+          "legendFormat": "{{ledgergate_client_id}} {{gen_ai_tool_name}} {{error_type}}"
+        }
+      ]
     }
   ]
 }

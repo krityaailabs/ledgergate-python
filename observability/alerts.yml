@@ -1,5 +1,5 @@
 # Section 12.4: two alerts, both on what a customer feels. Lab windows are short (1 minute) so the lab can show them
-# firing; production values are in the Section 12 handout. Each names the runbook to open (Section 13.2).
+# firing; production values are in the Section 12 handout. Each names its runbook page in this repo (runbooks/, Section 13.2).
 groups:
   - name: ledgergate
     rules:
@@ -17,7 +17,7 @@ groups:
           severity: page
         annotations:
           summary: "More than 20% of {{ $labels.gen_ai_tool_name }} calls fail"
-          runbook_url: "https://runbooks.example/ledgergate/tool-errors"
+          runbook_url: "runbooks/tool-errors.md"
 
       # The slowest 5% of tool calls, per tool: slower than one second.
       - alert: ToolLatencyHigh
@@ -29,4 +29,4 @@ groups:
           severity: page
         annotations:
           summary: "95th percentile of {{ $labels.gen_ai_tool_name }} above 1 s"
-          runbook_url: "https://runbooks.example/ledgergate/tool-latency"
+          runbook_url: "runbooks/tool-latency.md"
