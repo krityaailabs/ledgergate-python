@@ -16,7 +16,9 @@ admin:
 layered_runtime:
   layers:
   - name: defaults
-    static_layer: {}
+    # Release 1.0: shadow mode while we tune the limits from the load report; switch on after the first week.
+    static_layer:
+      gateway.limits.enforced: 0
   - name: admin
     admin_layer: {}
 

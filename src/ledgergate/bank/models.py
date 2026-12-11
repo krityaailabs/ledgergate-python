@@ -75,3 +75,12 @@ class PaymentRequest(BaseModel):
     currency: str = Field(description="ISO 4217 currency code")
     reference: str = Field(description="Reference to use for the payment")
     due_on: str = Field(description="Date the shop wants to be paid by, ISO 8601 (YYYY-MM-DD)")
+
+
+class Statement(BaseModel):
+    account_id: str = Field(description="Account id, for example A-2001")
+    month: str = Field(description="The month, YYYY-MM")
+    currency: str = Field(description="ISO 4217 currency code")
+    transactions: list[Transaction] = Field(description="The month's transactions, oldest first")
+    money_in: str = Field(description="Sum of the month's credits, a decimal string")
+    money_out: str = Field(description="Sum of the month's debits, a positive decimal string")

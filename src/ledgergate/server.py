@@ -17,7 +17,15 @@ from starlette.responses import JSONResponse, Response
 
 from ledgergate import auth, lifecycle, logs, settings, telemetry
 from ledgergate.modern_only import ModernOnly
-from ledgergate.tools import accounts, branches, cards, payment_requests, payments, transactions
+from ledgergate.tools import (
+    accounts,
+    branches,
+    cards,
+    payment_requests,
+    payments,
+    statements,
+    transactions,
+)
 
 SERVER_NAME = "ledgergate"
 SERVER_VERSION = "0.1.0"
@@ -77,6 +85,7 @@ mcp = MCPServer(
 TOOL_NAMES = [
     *branches.register(mcp), *accounts.register(mcp), *transactions.register(mcp),
     *payments.register(mcp), *cards.register(mcp), *payment_requests.register(mcp),
+    *statements.register(mcp),   # release 1.0
 ]
 telemetry.set_tools(TOOL_NAMES)     # Section 12: only these names appear on a metric label or in an audit record
 

@@ -60,6 +60,9 @@ CALLS = {
     "list_cards": {},
     "read_payment_request": {"url": "http://merchant-site/requests/INV-1001.json"},
 }
+LATER = {   # tools a later section adds: checked from the tag that offers them (Section 14: the 1.0 release)
+    "get_statement": {"account_id": "A-2006", "month": "2026-11"},
+}
 ASKS_FIRST = {   # tools that ask the user before they act: the first answer is an InputRequiredResult
     "make_payment": {"customer_id": "C-1004", "from_account_id": "A-2006", "to_account_id": "A-2007",
                      "amount": "1.00", "reference": "Contract test s09", "idempotency_key": "placeholder"},
@@ -73,20 +76,28 @@ def test_discover_matches_the_schema(http):
 
 
 def test_the_tool_list_matches_the_schema(tools):
-    assert set(tools) == set(CALLS) | set(ASKS_FIRST), "a tool was added or removed: give it a call here"
+    known = set(CALLS) | set(ASKS_FIRST)
+    assert known <= set(tools) <= known | set(LATER), "a tool was added or removed: give it a call here"
 
 
-@pytest.mark.parametrize("name", sorted(set(CALLS) | set(ASKS_FIRST)))
+def offered(tools, name):
+    if name not in tools:
+        pytest.skip(f"{name} is added by a later section")
+
+
+@pytest.mark.parametrize("name", sorted(set(CALLS) | set(ASKS_FIRST) | set(LATER)))
 def test_each_tool_definition_and_its_schemas_are_valid(tools, name):
+    offered(tools, name)
     assert problems(tools[name], "Tool") == []
     Draft202012Validator.check_schema(tools[name]["inputSchema"])        # a valid JSON Schema object
     if "outputSchema" in tools[name]:
         Draft202012Validator.check_schema(tools[name]["outputSchema"])
 
 
-@pytest.mark.parametrize("name", sorted(CALLS))
+@pytest.mark.parametrize("name", sorted(set(CALLS) | set(LATER)))
 def test_each_result_matches_the_schema_and_the_tools_output_schema(http, tools, name):
-    result = result_of(call_tool(http, name, CALLS[name]), "CallToolResult")
+    offered(tools, name)
+    result = result_of(call_tool(http, name, (CALLS | LATER)[name]), "CallToolResult")
     assert result.get("isError") is not True, result["content"]
     output_schema = tools[name].get("outputSchema")
     if output_schema is not None:

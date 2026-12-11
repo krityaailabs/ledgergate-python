@@ -2,6 +2,7 @@
   "book_branch_appointment": "sha256:772027ed46985cf45f19af1907b9df3a25370322445caa77330a17acda9f81d6",
   "get_account": "sha256:1edacf5b4865fafbddeb1702541053dd7106698db66aad1e72b24de9762a2bd3",
   "get_branch_hours": "sha256:88f09e4101fddb0d99442de2741cb69dca6eb065eb12f39d315ef0c25c878770",
+  "get_statement": "sha256:4465b3300c5e3767aab04b8d7c5005b845e763859ad44e6c2b310006d973c976",
   "list_accounts": "sha256:dc19a673fed72489def74734a3ded5488f304ef761f121e2a42a8e458bdaa23e",
   "list_cards": "sha256:def8c92eaf146e4610a00aa093abfd25ba8c1a372547a623507e8b6c5e19ffdb",
   "list_transactions": "sha256:a8748c752150cc2a4df9ce0811ad586fa59d226de7a242b71ad4984ea5456c4d",
