@@ -1,0 +1,18 @@
+# Section 10.5: Container Apps adds TCP probes when none are set. A TCP probe sees an open port, not a copy that
+# is draining (Section 10.3), so LedgerGate sets its own HTTP probes.
+properties:
+  template:
+    containers:
+      - name: ledgergate
+        probes:
+          - type: Startup
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 2
+            failureThreshold: 30
+          - type: Readiness
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 1
+          - type: Liveness
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 10
