@@ -16,6 +16,7 @@ META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}}
 ARGS = {
     "list_accounts": {"customer_id": "C-1004"}, "get_account": {"account_id": "A-2006"}, "list_cards": {},
+    "get_statement": {"account_id": "A-2006", "month": "2026-11"},
     "make_payment": {"customer_id": "C-1004", "from_account_id": "A-2006", "to_account_id": "A-2007",
                      "amount": "1.00", "reference": "Scope test", "idempotency_key": "scope-test-0001"},
 }
