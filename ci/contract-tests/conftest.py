@@ -38,6 +38,8 @@ def pytest_addoption(parser):
     # Section 12: the trace and metric backends of the observability stack (compose.observability.yaml).
     parser.addoption("--jaeger-url", default="http://127.0.0.1:16686", help="Jaeger's query address (s12)")
     parser.addoption("--prometheus-url", default="http://127.0.0.1:9090", help="Prometheus's address (s12)")
+    parser.addoption("--repo-dir", default="", help="The LedgerGate repo whose stack is running (s14: its composed "
+                     "configuration and its containers' logs)")
 
 
 @pytest.fixture(scope="session")
