@@ -404,3 +404,33 @@ def test_s09_the_secret_scan_reads_the_whole_history() -> None:
     workflow = (LABS.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     secrets_job = workflow[workflow.index("\n  secrets:"):workflow.index("\n  deps:")]
     assert "fetch-depth: 0" in secrets_job, "the hosted secrets job must check out the whole history"
+
+
+# Lab s10: production refuses unsafe settings (ledgergate/settings.py, production_problems).
+S10_GOOD = {"LEDGERGATE_ENV": "production", "LEDGERGATE_AUTH_ISSUER": "https://localhost:8543/realms/ledgergate",
+            "LEDGERGATE_RESOURCE_URL": "https://localhost:8443/mcp"}
+S10_SECRET = "s" * 48
+
+
+def _s10_problems(changes: dict, secret: str = S10_SECRET) -> list[str]:
+    from ledgergate import settings
+
+    return settings.production_problems({**S10_GOOD, **changes}, request_state_secret=secret)
+
+
+def test_s10_good_production_settings_start() -> None:
+    assert _s10_problems({}) == []
+
+
+@pytest.mark.parametrize("secret", ["", "too-short-0123456789"])
+def test_s10_a_missing_or_short_secret_stops_production(secret) -> None:
+    problems = _s10_problems({}, secret)
+    assert len(problems) == 1 and "LEDGERGATE_REQUEST_STATE_SECRET" in problems[0]
+    assert not secret or secret not in problems[0]
+
+
+@pytest.mark.parametrize("name", ["LEDGERGATE_AUTH_ISSUER", "LEDGERGATE_RESOURCE_URL"])
+@pytest.mark.parametrize("value", ["http://localhost:8443/mcp", ""])
+def test_s10_an_address_without_https_stops_production(name, value) -> None:
+    problems = _s10_problems({name: value})
+    assert len(problems) == 1 and name in problems[0]

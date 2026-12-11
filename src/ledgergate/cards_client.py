@@ -12,13 +12,14 @@ import os
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from ledgergate import settings
 from ledgergate.auth import ISSUER, RESOURCE
 
 log = logging.getLogger("ledgergate.cards")
 
 TOKEN_URL = os.environ.get("LEDGERGATE_TOKEN_URL", f"{ISSUER}/protocol/openid-connect/token")
 CARDS_URL = os.environ.get("LEDGERGATE_CARDS_URL", "http://localhost:8190/cards")
-EXCHANGE_SECRET = os.environ.get("LEDGERGATE_EXCHANGE_SECRET", "")
+EXCHANGE_SECRET = settings.secret("LEDGERGATE_EXCHANGE_SECRET")   # Section 10: or the file exchange-secret
 ACCESS_TOKEN = "urn:ietf:params:oauth:token-type:access_token"
 TIMEOUT_SECONDS = 5
 

@@ -1,0 +1,48 @@
+# Section 10: the same LedgerGate image, run the way production runs it. Use it on top of compose.yaml:
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# What changes: TLS in front (Caddy), production mode, secrets as files, and nothing published but Caddy.
+# Lab only: Keycloak still runs in development mode, with test users and secrets from .env.
+
+services:
+  ledgergate:
+    environment:
+      LEDGERGATE_ENV: production
+      # The secrets leave the environment and arrive as files in /run/secrets (Section 10.2).
+      LEDGERGATE_REQUEST_STATE_SECRET: !reset null
+      LEDGERGATE_EXCHANGE_SECRET: !reset null
+      LEDGERGATE_AUTH_ISSUER: https://localhost:8543/realms/ledgergate
+      LEDGERGATE_RESOURCE_URL: https://localhost:8443/mcp
+    secrets:
+      - request-state
+      - exchange-secret
+    ports: !reset []
+
+  keycloak:
+    # Behind a TLS proxy: Keycloak trusts its X-Forwarded headers and names itself with the public address.
+    command: start-dev --import-realm --features=cimd --proxy-headers=xforwarded --hostname=https://localhost:8543
+    environment:
+      LEDGERGATE_RESOURCE_URL: https://localhost:8443/mcp
+    ports: !reset []
+
+  cards:
+    environment:
+      CARDS_AUTH_ISSUER: https://localhost:8543/realms/ledgergate
+
+  caddy:
+    image: caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
+    volumes:
+      - ./deploy/tls/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:8543:8543"
+
+# On your laptop the values come from .env; on a cloud they come from its secret store. The container sees a file.
+secrets:
+  request-state:
+    environment: LEDGERGATE_REQUEST_STATE_SECRET
+  exchange-secret:
+    environment: LEDGERGATE_EXCHANGE_SECRET
+
+volumes:
+  caddy-data:

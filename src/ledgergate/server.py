@@ -15,7 +15,7 @@ from pydantic import AnyHttpUrl
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from ledgergate import auth
+from ledgergate import auth, settings
 from ledgergate.modern_only import ModernOnly
 from ledgergate.tools import accounts, branches, cards, payment_requests, payments, transactions
 
@@ -24,12 +24,16 @@ SERVER_VERSION = "0.1.0"
 TOOLS_LIST_TTL_MS = 300_000
 
 
+# Section 10.2: in production, unsafe settings stop the server here, before it listens.
+settings.check_production()
+
+
 def _request_state_security() -> RequestStateSecurity:
     """Every copy of the server must share this key, or a retry that reaches another copy fails.
 
     Without the variable the key is random per process, which is fine for one copy.
     """
-    secret = os.environ.get("LEDGERGATE_REQUEST_STATE_SECRET", "")
+    secret = settings.secret("LEDGERGATE_REQUEST_STATE_SECRET")   # Section 10: or the file request-state
     ttl = float(os.environ.get("LEDGERGATE_REQUEST_STATE_TTL_SECONDS", "120"))   # a short expiry
     if secret:
         return RequestStateSecurity(keys=[secret.encode()], ttl=ttl)
@@ -74,6 +78,7 @@ TOOL_NAMES = [
 @mcp.custom_route("/healthz", methods=["GET"])
 async def healthz(request: Request) -> Response:
     return JSONResponse({"status": "ok", "server": SERVER_NAME, "version": SERVER_VERSION})
+
 
 
 app = mcp.streamable_http_app(
