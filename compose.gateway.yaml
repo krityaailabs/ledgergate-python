@@ -1,0 +1,41 @@
+# Section 11: two LedgerGate copies behind the gateway (Envoy). Only the gateway is published, on LedgerGate's
+# usual port, so a client sees the same address as before and cannot reach a copy directly.
+#   docker compose -f compose.yaml -f compose.gateway.yaml up -d --build
+# The admin port (counters, runtime switches) is published on 127.0.0.1 for the lab only.
+services:
+  ledgergate:
+    ports: !reset []
+
+  ledgergate-b:
+    extends: { file: compose.yaml, service: ledgergate }
+    ports: !reset []
+
+  gateway:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    # The issuer and LedgerGate's address go into the token check, from the same settings LedgerGate uses.
+    # One worker thread: one store and one set of rate-limit buckets for the whole gateway.
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        sed -e "s|@ISSUER@|http://localhost:${KEYCLOAK_PORT:-8180}/realms/ledgergate|"
+        -e "s|@RESOURCE@|http://localhost:${LEDGERGATE_PORT:-8080}/mcp|"
+        /etc/envoy/envoy.yaml > /tmp/envoy.yaml
+        && exec envoy -c /tmp/envoy.yaml --concurrency 1 --log-level warn
+    volumes:
+      - ./gateway:/etc/envoy:ro
+    depends_on: [ledgergate, ledgergate-b, keycloak]
+    ports:
+      - "127.0.0.1:${LEDGERGATE_PORT:-8080}:8080"
+      - "127.0.0.1:${GATEWAY_ADMIN_PORT:-9901}:9901"
+
+  # Lab s11 (lecture 11.5): the load tool. It shares the gateway's network, so http://localhost:8080 is the
+  # gateway. It starts only when asked for, with its tokens:
+  #   docker compose -f compose.yaml -f compose.gateway.yaml run --rm --no-deps -e RATE=500 -e TOKEN_ADA=... k6 run -q load.js
+  # --no-deps: without it, run would start every copy the gateway depends on, even one you stopped.
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    profiles: [load]
+    network_mode: "service:gateway"
+    working_dir: /lab
+    volumes:
+      - ./labs/s11:/lab

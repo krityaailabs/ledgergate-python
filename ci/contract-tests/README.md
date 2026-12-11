@@ -38,3 +38,7 @@ merchant, four links that are not from a known merchant, an open redirect, a slo
 with a hidden line, six references with hidden text sent to `make_payment`, and a foreign `Origin` (403). Error texts are
 compared by their ending, because the Python SDK prefixes "Error executing tool <name>: ", and none may name an internal
 host or address. At `s08-start` exactly seven fail: the redirect and the six hidden-text references.
+
+From Section 11, `s11/` checks the gateway in front of two copies (routing by user, limits, the gateway's store). It
+needs the gateway stack, `docker compose -f compose.yaml -f compose.gateway.yaml up -d --build`, and skips on a
+stack without it. Start it fresh, or wait a minute after another run: the payment buckets hold a minute.

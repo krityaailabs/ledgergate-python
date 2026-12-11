@@ -80,3 +80,11 @@ The realm's test users are `ada`, `bram`, `chen` and `dara` (customers C-1001 to
 All data is synthetic. LedgerGate is not a real bank.
 
 **Section 6 (authorization inside the server):** a valid token is not enough. Each tool names the scope it needs: `list_accounts`, `get_account`, `list_transactions` and `list_cards` need `accounts:read`, `make_payment` needs `payments:write`, and the branch tools need only a valid token. A token without the scope gets `403` with `error="insufficient_scope"` and the scope the tool needs; the client asks for the union of the old and the new scopes and tries again (step-up). The server publishes `ledgergate` and `accounts:read` as `scopes_supported`; payments are asked for later. A tool answers only for the customer in the token's `customer_id` claim: another customer's id or account is answered like an unknown one. `list_cards` calls the Cards API (service `cards`, port 8190 on your machine) for the signed-in user with a token LedgerGate gets by token exchange; it never forwards the user's own token, and the Cards API refuses it. `labs/s06/connect.py` signs in as a test user, calls a tool, steps up on a 403 and replays a payment confirmation as another user or without the scope (`uv run python labs/s06/connect.py --tool make_payment --replay-as ada`).
+
+**Section 11 (gateways and scale):** `compose.gateway.yaml` runs two copies of LedgerGate behind a gateway (Envoy,
+`gateway/envoy.yaml`), published on LedgerGate's usual port; the copies have no port of their own:
+`docker compose -f compose.yaml -f compose.gateway.yaml up -d --build`. The gateway sends each user's tool calls to
+one copy (payment records and used confirmations live inside a copy), limits each user and each user's payments
+(429 with `Retry-After`), answers `tools/list` from its own store while the server's caching hint allows, and
+leaves every other check to LedgerGate. Its counters are on `http://localhost:9901/stats/prometheus` (lab only).
+`labs/s11/load.js` is the load test (k6, run through the `k6` service); `labs/s11/REPORT.md` is the report template.

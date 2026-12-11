@@ -1,0 +1,184 @@
+# Section 11: the gateway in front of two LedgerGate copies (Envoy). Same file in both track repos.
+# Started by compose.gateway.yaml. Every rule below is one of the section's lectures:
+#   G1 11.2  a request with no MCP-Protocol-Version, or an older one, is routed by nothing it says about itself
+#   G2 11.2  tools/call goes to a copy chosen by the signed-in user; everything else to either copy
+#   G3 11.3  the user header is set only by the gateway, from a token whose signature it checked
+#   G4 11.3  limits per user, and per user and tool (429 with Retry-After)
+#   G5 11.4  tools/list answered from the gateway's store while the server's hint allows (cache.lua)
+#   G6 11.5  counters on the admin port (/stats/prometheus), published on 127.0.0.1 only: lab use
+admin:
+  address:
+    socket_address: { address: 0.0.0.0, port_value: 9901 }
+
+# Runtime switches, changeable on the admin port while the gateway runs. The load test (11.5) turns rate-limit
+# enforcement off for capacity runs, and the limiter then only counts (shadow mode):
+#   curl -X POST "http://localhost:9901/runtime_modify?gateway.limits.enforced=0"
+layered_runtime:
+  layers:
+  - name: defaults
+    static_layer: {}
+  - name: admin
+    admin_layer: {}
+
+static_resources:
+  listeners:
+  - name: mcp
+    address:
+      socket_address: { address: 0.0.0.0, port_value: 8080 }
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: gateway
+          # Streams that stay open (GET /mcp listen streams) must not be cut by a default timeout.
+          stream_idle_timeout: 0s
+          route_config:
+            name: mcp
+            virtual_hosts:
+            - name: ledgergate
+              domains: ["*"]
+              # Which copy answered: for the demos and the load report (lab use; a bank would not publish it).
+              response_headers_to_add:
+              - header: { key: x-ledgergate-copy, value: "%UPSTREAM_HOST_NAME%" }
+              routes:
+              # Probes and metadata are not MCP requests: no version header, straight to either copy.
+              - match: { prefix: "/.well-known/" }
+                route: { cluster: ledgergate_any }
+              - match: { path: "/readyz" }
+                route: { cluster: ledgergate_any }
+              - match: { path: "/healthz" }
+                route: { cluster: ledgergate_any }
+              # G1: the mirrored headers can be trusted only on revision 2026-07-28, whose servers check them
+              # against the body. A request without that version is not routed by its user or tool and is never
+              # answered from the store: it goes to either copy, and LedgerGate answers it (with the versions it
+              # supports, so an older client learns what to speak).
+              - match:
+                  prefix: "/mcp"
+                  headers:
+                  - name: mcp-protocol-version
+                    string_match: { exact: "2026-07-28" }
+                    invert_match: true
+                    treat_missing_header_as_empty: true
+                route: { cluster: ledgergate_any, timeout: 30s }
+              # G2: a tool call goes to the copy picked by the user (see the ledgergate_by_user cluster).
+              - match:
+                  prefix: "/mcp"
+                  headers:
+                  - name: mcp-method
+                    string_match: { exact: "tools/call" }
+                # TODO(lab s11) 1: send a tool call to the copy chosen by its user: the cluster ledgergate_by_user,
+                # with a hash_policy on the header x-ledgergate-user. Until then tool calls go to either copy.
+                route:
+                  cluster: ledgergate_any
+                  timeout: 30s
+              - match: { prefix: "/mcp" }
+                route: { cluster: ledgergate_any, timeout: 0s }
+          http_filters:
+          # G3: whatever the client sent in the user header is thrown away first.
+          - name: envoy.filters.http.header_mutation
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
+              mutations:
+                request_mutations:
+                - remove: x-ledgergate-user
+          # G3: check the token as LedgerGate does (signature with Keycloak's keys, issuer, audience, expiry with
+          # the same 10 seconds of clock skew), from the Authorization header only, and copy its subject into the
+          # user header. The token itself goes on to LedgerGate, which checks it again with everything else.
+          # @ISSUER@ and @RESOURCE@ are filled in when the gateway starts (compose.gateway.yaml).
+          # A request with no token, or a token the gateway cannot verify, passes without the header:
+          # LedgerGate answers it with its own 401 and the address of its metadata.
+          - name: envoy.filters.http.jwt_authn
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+              providers:
+                keycloak:
+                  issuer: "@ISSUER@"
+                  audiences: [ "@RESOURCE@" ]
+                  clock_skew_seconds: 10
+                  from_headers: [ { name: Authorization, value_prefix: "Bearer " } ]
+                  forward: true
+                  claim_to_headers:
+                  - { header_name: x-ledgergate-user, claim_name: sub }
+                  remote_jwks:
+                    http_uri:
+                      uri: http://keycloak:8080/realms/ledgergate/protocol/openid-connect/certs
+                      cluster: keycloak
+                      timeout: 5s
+                    cache_duration: 300s
+                    async_fetch: { fast_listener: false }
+              rules:
+              - match: { prefix: "/mcp" }
+                requires: { requires_any: { requirements: [ { provider_name: keycloak }, { allow_missing_or_failed: {} } ] } }
+          # G4: on a 429, Retry-After is the number of seconds until the bucket that said no refills
+          # (x-ratelimit-reset), so a client that waits that long is not refused again. This filter sits before
+          # the limiter, so it sees the limiter's own 429 on the way out.
+          - name: retry_after
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+              default_source_code:
+                inline_string: |
+                  function envoy_on_response(handle)
+                    local headers = handle:headers()
+                    if headers:get(":status") == "429" then
+                      local reset = tonumber(headers:get("x-ratelimit-reset") or "") or 1
+                      headers:replace("retry-after", tostring(math.max(reset, 1)))
+                    end
+                  end
+          # G4: token buckets. An empty value is a wildcard: each user (and each user and tool) gets its own bucket.
+          - name: envoy.filters.http.local_ratelimit
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+              stat_prefix: tool_calls
+              # The bucket for requests that match no descriptor: large, so only the descriptors below limit.
+              token_bucket: { max_tokens: 100000, tokens_per_fill: 100000, fill_interval: 1s }
+              filter_enabled:
+                runtime_key: gateway.limits.enabled
+                default_value: { numerator: 100, denominator: HUNDRED }
+              filter_enforced:
+                runtime_key: gateway.limits.enforced
+                default_value: { numerator: 100, denominator: HUNDRED }
+              max_dynamic_descriptors: 1000
+              # TODO(lab s11) 2: the buckets. rate_limits: one action list that takes the user header as the
+              # descriptor "user", and one that takes the user header and the Mcp-Name header ("tool").
+              # descriptors: "user" with any value (an empty value), 20 tokens refilled at 10 a second; and "user"
+              # with any value plus "tool" make_payment, 5 tokens refilled every 60 seconds.
+              enable_x_ratelimit_headers: DRAFT_VERSION_03
+          # G5: the gateway's store for results the server marked public (cache.lua).
+          - name: envoy.filters.http.lua
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+              default_source_code: { filename: /etc/envoy/cache.lua }
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+  # G2: the same two copies, picked two ways. ring_hash keeps a user on one copy while both are healthy.
+  - name: ledgergate_by_user
+    type: STRICT_DNS
+    lb_policy: RING_HASH
+    load_assignment: &copies
+      cluster_name: ledgergate
+      endpoints:
+      - lb_endpoints:
+        - endpoint: { hostname: ledgergate, address: { socket_address: { address: ledgergate, port_value: 8080 } } }
+        - endpoint: { hostname: ledgergate-b, address: { socket_address: { address: ledgergate-b, port_value: 8080 } } }
+    health_checks: &ready
+    - timeout: 1s
+      interval: 2s
+      unhealthy_threshold: 1
+      healthy_threshold: 1
+      http_health_check: { path: /readyz, host: localhost }
+  - name: ledgergate_any
+    type: STRICT_DNS
+    lb_policy: ROUND_ROBIN
+    load_assignment: *copies
+    health_checks: *ready
+  - name: keycloak
+    type: STRICT_DNS
+    load_assignment:
+      cluster_name: keycloak
+      endpoints:
+      - lb_endpoints:
+        - endpoint: { address: { socket_address: { address: keycloak, port_value: 8080 } } }

@@ -1,0 +1,7 @@
+{
+  "replay_status_at_start": "4ddb3e96801a1ee2b77dc5247c0db478d5f97a93b90e7cdb09f5f51d43764b08",
+  "copies_behind_the_gateway": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+  "status_when_limited": "2d1007980f49215311f7f1012e84f99b801eb5daeca04dedea3ada41cc45353b",
+  "payment_calls_per_minute": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+  "gateway_store_header": "63d04dee7c50f6fb120287649c32b5e32d4e8e4fc90a9083adc98f9baac63691"
+}
