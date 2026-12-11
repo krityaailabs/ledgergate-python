@@ -50,3 +50,16 @@ def test_the_drain_and_the_shutdown_fit_inside_the_shortest_grace_period():
 @pytest.mark.parametrize("env", [{}, {"LEDGERGATE_ENV": "development"}])
 def test_development_has_no_production_rules(env):
     assert settings.production_problems(env, request_state_secret="") == []
+
+
+def test_an_old_handshake_with_no_modern_headers_is_told_the_supported_versions():
+    # 10.9: an old client opens with initialize and sends none of the 2026-07-28 headers.
+    from ledgergate.modern_only import ModernOnly
+
+    old = {"jsonrpc": "2.0", "id": 8, "method": "initialize",
+           "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                      "clientInfo": {"name": "old", "version": "1"}}}
+    error = ModernOnly(app=None, tool_names=[])._check(None, old)
+    assert error["code"] == -32022
+    assert error["data"] == {"supported": ["2026-07-28"], "requested": "2025-11-25"}
+    assert "supported protocol versions: 2026-07-28" in error["message"]

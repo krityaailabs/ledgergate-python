@@ -51,6 +51,17 @@ class ModernOnly:
         await send({"type": "http.response.body", "body": reply})
 
     def _check(self, requested: str | None, request: dict[str, Any]) -> dict[str, Any] | None:
+        if request.get("method") == "initialize":
+            # Section 10.9: an old client opens with initialize, usually with none of the 2026-07-28 headers.
+            # A server that speaks only modern versions SHOULD name them in any error to initialize
+            # (MCP versioning, "Backward Compatibility"), so this answer comes before the header checks.
+            params = request.get("params")
+            asked = params.get("protocolVersion") if isinstance(params, dict) else None
+            asked = asked if isinstance(asked, str) else ""
+            return {"code": UNSUPPORTED_PROTOCOL_VERSION,
+                    "message": f"Unsupported protocol version {asked}: this server does not support the "
+                               f"initialize handshake; supported protocol versions: {', '.join(SUPPORTED_VERSIONS)}",
+                    "data": {"supported": SUPPORTED_VERSIONS, "requested": asked}}
         if requested is None:
             return {"code": HEADER_MISMATCH,
                     "message": "Header mismatch: the MCP-Protocol-Version header is required"}
