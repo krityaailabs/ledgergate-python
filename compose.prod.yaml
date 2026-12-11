@@ -5,6 +5,9 @@
 
 services:
   ledgergate:
+    # Docker's own wait before SIGKILL is a default you did not choose; give the drain (3 s) and the calls in
+    # flight (5 s) room, as the Kubernetes manifest does (Section 10.3).
+    stop_grace_period: 15s
     environment:
       LEDGERGATE_ENV: production
       # The secrets leave the environment and arrive as files in /run/secrets (Section 10.2).

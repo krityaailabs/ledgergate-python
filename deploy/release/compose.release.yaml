@@ -5,6 +5,7 @@
 # Only for this demo: two copies share the payment records of neither (D-10.1), so make no payments here.
 services:
   ledgergate-next:
+    stop_grace_period: 15s
     build: .
     environment:
       LEDGERGATE_ENV: production
