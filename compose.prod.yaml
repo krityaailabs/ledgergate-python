@@ -13,6 +13,8 @@ services:
       # The secrets leave the environment and arrive as files in /run/secrets (Section 10.2).
       LEDGERGATE_REQUEST_STATE_SECRET: !reset null
       LEDGERGATE_EXCHANGE_SECRET: !reset null
+      # Capstone F-4: plain-HTTP fetches are for the lab's merchant site only (Section 8), never in production.
+      LEDGERGATE_ALLOW_HTTP_FETCH: !reset null
       LEDGERGATE_AUTH_ISSUER: https://localhost:8543/realms/ledgergate
       LEDGERGATE_RESOURCE_URL: https://localhost:8443/mcp
     secrets:

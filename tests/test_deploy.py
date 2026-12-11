@@ -137,3 +137,19 @@ def test_production_refuses_a_long_confirmation_window():
          "LEDGERGATE_RESOURCE_URL": "https://ledgergate.example/mcp", "LEDGERGATE_REQUEST_STATE_TTL_SECONDS": "86400"},
         request_state_secret=SECRET)
     assert problems == ["LEDGERGATE_REQUEST_STATE_TTL_SECONDS must be at most 300 seconds"]
+
+
+# Capstone F-4 (lectures 8.7 and 10.2): plain-HTTP fetches are for the lab's sites, never for production.
+def test_production_refuses_plain_http_fetches():
+    problems = settings.production_problems(
+        {"LEDGERGATE_ENV": "production", "LEDGERGATE_AUTH_ISSUER": "https://issuer.example/realms/ledgergate",
+         "LEDGERGATE_RESOURCE_URL": "https://ledgergate.example/mcp", "LEDGERGATE_ALLOW_HTTP_FETCH": "true"},
+        request_state_secret=SECRET)
+    assert problems == ["LEDGERGATE_ALLOW_HTTP_FETCH must not be true in production"]
+
+
+def test_the_production_overlay_takes_back_the_labs_plain_http_setting():
+    from pathlib import Path
+
+    overlay = (Path(__file__).parent.parent / "compose.prod.yaml").read_text(encoding="utf-8")
+    assert "LEDGERGATE_ALLOW_HTTP_FETCH: !reset null" in overlay

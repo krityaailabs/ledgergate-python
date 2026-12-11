@@ -59,6 +59,8 @@ def production_problems(env: dict[str, str] | None = None, request_state_secret:
     for name in ("LEDGERGATE_AUTH_ISSUER", "LEDGERGATE_RESOURCE_URL"):
         if not env.get(name, "").startswith("https://"):
             problems.append(f"{name} must start with https://")
+    if env.get("LEDGERGATE_ALLOW_HTTP_FETCH", "").strip().lower() == "true":     # capstone F-4: lab sites only
+        problems.append("LEDGERGATE_ALLOW_HTTP_FETCH must not be true in production")
     try:
         ttl = float(env.get("LEDGERGATE_REQUEST_STATE_TTL_SECONDS", "120"))
     except ValueError:
