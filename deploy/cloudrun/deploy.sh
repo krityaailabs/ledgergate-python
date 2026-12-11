@@ -6,7 +6,12 @@ set -u
 . "$(dirname "$0")/../common.sh"
 need IMAGE; need KEYCLOAK_IMAGE; need PROJECT
 REGION=${REGION:-us-central1}
-NUMBER=${PROJECT_NUMBER:-$( [ "$YES" = 1 ] && gcloud projects describe "$PROJECT" --format='value(projectNumber)' || echo PROJECT_NUMBER)}
+if [ "$YES" = 1 ]; then
+  NUMBER=${PROJECT_NUMBER:-$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')} || exit 1
+  [ -n "$NUMBER" ] || { echo "no project number for $PROJECT" >&2; exit 1; }
+else
+  NUMBER=${PROJECT_NUMBER:-PROJECT_NUMBER}
+fi
 # Cloud Run's address for a service: https://<service>-<project number>.<region>.run.app
 KC_URL=https://ledgergate-keycloak-$NUMBER.$REGION.run.app
 LG_URL=https://ledgergate-$NUMBER.$REGION.run.app
@@ -20,6 +25,9 @@ if [ "$YES" = 1 ]; then
 else
   echo "+ python -c \"import secrets; ...\" | gcloud secrets create ledgergate-request-state --data-file=-"
 fi
+# The service runs as the project's default compute account; it may read this one secret, nothing more.
+run gcloud secrets add-iam-policy-binding ledgergate-request-state \
+  --member "serviceAccount:$NUMBER-compute@developer.gserviceaccount.com" --role roles/secretmanager.secretAccessor
 # Lab realm values for clients this deployment does not run (cards, the Section 7 partners): random each time.
 LAB=$(python -c "import secrets; print(secrets.token_hex(24))")
 run gcloud run deploy ledgergate-keycloak --image "$KEYCLOAK_IMAGE" --region "$REGION" --allow-unauthenticated \

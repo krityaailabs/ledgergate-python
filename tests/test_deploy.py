@@ -63,3 +63,58 @@ def test_an_old_handshake_with_no_modern_headers_is_told_the_supported_versions(
     assert error["code"] == -32022
     assert error["data"] == {"supported": ["2026-07-28"], "requested": "2025-11-25"}
     assert "supported protocol versions: 2026-07-28" in error["message"]
+
+
+def test_a_production_problem_stops_the_server_before_it_listens(monkeypatch):
+    # 10.2: the check runs when the server module loads, before uvicorn listens. The rules are the lab;
+    # this test only shows that any problem they find stops the start, and that it is printed.
+    import importlib
+    import sys
+
+    monkeypatch.setattr(settings, "production_problems", lambda **_: ["LEDGERGATE_AUTH_ISSUER must start with https://"])
+    loaded = sys.modules.pop("ledgergate.server", None)
+    try:
+        with pytest.raises(SystemExit) as stop:
+            importlib.import_module("ledgergate.server")
+    finally:
+        sys.modules.pop("ledgergate.server", None)
+        if loaded is not None:
+            sys.modules["ledgergate.server"] = loaded
+    assert "LedgerGate will not start in production" in str(stop.value)
+    assert "LEDGERGATE_AUTH_ISSUER must start with https://" in str(stop.value)
+
+
+@pytest.fixture
+def signals(monkeypatch):
+    """A DrainingServer whose underlying uvicorn stop is recorded instead of run; the drain shortened to 0.3 s."""
+    import time
+
+    import uvicorn
+
+    monkeypatch.setattr(lifecycle, "_draining", type(lifecycle._draining)())
+    monkeypatch.setattr(lifecycle, "DRAIN_SECONDS", 0.3)
+    stops = []
+    monkeypatch.setattr(uvicorn.Server, "handle_exit", lambda self, sig, frame: stops.append(time.monotonic()))
+    return lifecycle.DrainingServer(uvicorn.Config(app=None)), stops
+
+
+def test_on_sigterm_readiness_turns_at_once_and_the_server_stops_only_after_the_drain(signals):
+    import signal
+    import time
+
+    server, stops = signals
+    began = time.monotonic()
+    server.handle_exit(signal.SIGTERM, None)
+    assert not lifecycle.ready()              # 503 at once: the platform stops sending new work
+    assert stops == []                        # but the server keeps serving for the drain
+    time.sleep(0.6)
+    assert len(stops) == 1 and stops[0] - began >= 0.3
+
+
+def test_a_second_signal_stops_at_once(signals):
+    import signal
+
+    server, stops = signals
+    server.handle_exit(signal.SIGTERM, None)
+    server.handle_exit(signal.SIGINT, None)
+    assert len(stops) == 1                    # no second wait

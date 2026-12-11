@@ -1,6 +1,6 @@
 # Section 10: the same LedgerGate image, run the way production runs it. Use it on top of compose.yaml:
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
-# What changes: TLS in front (Caddy), production mode, secrets as files, and nothing published but Caddy.
+# What changes: TLS in front (Caddy), production mode, secrets as files, and LedgerGate and Keycloak reached only through Caddy.
 # Lab only: Keycloak still runs in development mode, with test users and secrets from .env.
 
 services:
