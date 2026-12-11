@@ -47,4 +47,5 @@ USER ledgergate
 
 # Settings and secrets come from outside the image (Section 10.2). PORT is set by Cloud Run; 8080 elsewhere.
 EXPOSE 8080
-CMD ["/app/.venv/bin/uvicorn", "ledgergate.server:app", "--host", "0.0.0.0", "--port", "8080"]
+# Section 10.3: python -m ledgergate adds readiness and a drain on SIGTERM around uvicorn.
+CMD ["/app/.venv/bin/python", "-m", "ledgergate"]

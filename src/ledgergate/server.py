@@ -15,7 +15,7 @@ from pydantic import AnyHttpUrl
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from ledgergate import auth, settings
+from ledgergate import auth, lifecycle, settings
 from ledgergate.modern_only import ModernOnly
 from ledgergate.tools import accounts, branches, cards, payment_requests, payments, transactions
 
@@ -79,6 +79,13 @@ TOOL_NAMES = [
 async def healthz(request: Request) -> Response:
     return JSONResponse({"status": "ok", "server": SERVER_NAME, "version": SERVER_VERSION})
 
+
+@mcp.custom_route("/readyz", methods=["GET"])
+async def readyz(request: Request) -> Response:
+    """Section 10.3: 200 while this copy wants new work, 503 once shutdown has begun. No token needed."""
+    if lifecycle.ready():
+        return JSONResponse({"status": "UP"})
+    return JSONResponse({"status": "OUT_OF_SERVICE"}, status_code=503)
 
 
 app = mcp.streamable_http_app(
