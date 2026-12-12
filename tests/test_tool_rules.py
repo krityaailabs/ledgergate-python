@@ -79,3 +79,20 @@ def test_the_digest_ignores_the_idempotency_key_and_the_order_of_arguments() -> 
 @pytest.mark.parametrize("field", ["customer_id", "from_account_id", "to_account_id", "amount", "reference"])
 def test_the_digest_changes_when_any_paid_detail_changes(field: str) -> None:
     assert request_digest(payment(**{field: payment()[field] + "9"})) != request_digest(payment())
+
+
+# Final pass (S03-B9, S02-B6): a cursor's position is ASCII digits only, the same on both tracks.
+@pytest.mark.parametrize("raw", ["A-2001:+3", "A-2001:-1", "A-2001:\u0663", "A-2001: 3", "A-2001:"])
+def test_a_cursor_with_anything_but_ascii_digits_is_refused(raw) -> None:
+    import base64
+
+    from ledgergate.tools.transactions import read_cursor
+
+    with pytest.raises(ToolError):
+        read_cursor(base64.urlsafe_b64encode(raw.encode()).decode().rstrip("="), "A-2001", 20)
+
+
+def test_a_cursor_this_server_made_is_read() -> None:
+    from ledgergate.tools.transactions import make_cursor, read_cursor
+
+    assert read_cursor(make_cursor("A-2001", 3), "A-2001", 20) == 3

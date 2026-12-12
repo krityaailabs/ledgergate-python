@@ -29,7 +29,7 @@ def read_cursor(cursor: str, account_id: str, total: int) -> int:
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         owner, _, offset = base64.urlsafe_b64decode(padded).decode().rpartition(":")
-        if owner != account_id or not offset.isdigit() or not 0 <= int(offset) < total:
+        if owner != account_id or not (offset.isascii() and offset.isdigit()) or not 0 <= int(offset) < total:
             raise ValueError
         return int(offset)
     except (ValueError, binascii.Error, UnicodeDecodeError):
