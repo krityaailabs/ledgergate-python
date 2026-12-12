@@ -95,11 +95,19 @@ def load_or_make_key():
     return key, kid
 
 
+def parsed(status, body, what):
+    """The JSON in an answer, or one line with the status and the start of the body (no traceback)."""
+    try:
+        return json.loads(body) if body else {}
+    except ValueError:
+        sys.exit(f"{what}: HTTP {status}, not JSON: {body[:200]}")
+
+
 def get_json(url):
     status, _, body = call(url)
     if status != 200:
         sys.exit(f"No metadata at {url} (HTTP {status})")
-    return json.loads(body)
+    return parsed(status, body, url)
 
 
 def discover(server_url):
@@ -115,7 +123,7 @@ def discover(server_url):
                 f"{origin}{path}/.well-known/openid-configuration"):
         status, _, body = call(url)
         if status == 200:
-            server = json.loads(body)
+            server = parsed(status, body, url)
             if server.get("issuer") != issuer:
                 sys.exit(f"{issuer}: the metadata names another issuer")
             return resource, server
@@ -138,7 +146,7 @@ def mcp(server_url, token, method, name=None, arguments=None):
         headers["Mcp-Name"] = name
     status, reply_headers, text = call(server_url + "/mcp", headers=headers, body=json.dumps(
         {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode())
-    return status, reply_headers, (json.loads(text) if text else {})
+    return status, reply_headers, parsed(status, text, f"{method} {name or ''}".strip())
 
 
 def main():
@@ -178,7 +186,7 @@ def main():
     print(f"POST {server['token_endpoint']} -> {status}")
     if status != 200:
         sys.exit(f"Token request failed (HTTP {status}): {body}")
-    token = json.loads(body)["access_token"]
+    token = parsed(status, body, server["token_endpoint"])["access_token"]
     claims = claims_of(token)
     audience = claims.get("aud")
     audience = ",".join(audience) if isinstance(audience, list) else audience
