@@ -224,3 +224,10 @@ def test_a_retry_with_a_bad_state_and_another_customer_is_refused_on_the_state(l
               "requestState": "not-a-state"}
     error = pay(lab_http, mint(), answer)["error"]
     assert (error["code"], error["message"]) == (-32602, "Invalid or expired requestState")
+
+
+# Final pass (S08-#18): a request from a web page of another site (its Origin header) is refused with 403.
+def test_a_foreign_origin_is_refused(lab_http) -> None:
+    headers = HEADERS | {"Authorization": f"Bearer {mint()}"}
+    assert lab_http.post("/mcp", headers=headers | {"Origin": "http://evil.example"}, json=TOOLS_LIST).status_code == 403
+    assert lab_http.post("/mcp", headers=headers, json=TOOLS_LIST).status_code == 200

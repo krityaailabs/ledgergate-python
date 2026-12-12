@@ -20,6 +20,7 @@ import http.client
 import json
 import logging
 import os
+import re
 import socket
 import threading
 import urllib.error
@@ -53,8 +54,16 @@ def http_allowed() -> bool:
     return os.environ.get("LEDGERGATE_ALLOW_HTTP_FETCH", "").lower() == "true"
 
 
+def shown(url: str) -> str:
+    """The address as the log shows it: quoted, control characters escaped, any user name or password hidden."""
+    return repr(re.sub(r"//[^/?#]*@", "//***@", url, count=1))
+
+
 def check_address(url: str) -> None:
     """Rules 1 and 2, before any connection is made."""
+    # urlsplit would quietly strip spaces at the ends and drop tabs and line breaks inside: refuse them instead.
+    if url != url.strip() or any(ord(c) < 0x20 or ord(c) == 0x7F for c in url):
+        raise Refused(NOT_A_MERCHANT)
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -64,7 +73,7 @@ def check_address(url: str) -> None:
         raise Refused(NOT_HTTPS)
     host = parts.hostname or ""                 # lower case, without brackets or user name
     if port is not None:
-        host = f"{host}:{port}"
+        host = f"{host}:{port}"                 # the port as a number: 0080 is 80, as on the Java track
     if host not in allowed_hosts() or parts.username is not None or parts.password is not None:
         raise Refused(NOT_A_MERCHANT)
 
@@ -156,7 +165,7 @@ def fetch_json(url: str) -> object:
     try:
         check_address(url)
     except Refused as refused:
-        log.warning("payment request %s refused: %s", url, refused)       # the cause stays in the log
+        log.warning("payment request %s refused: %s", shown(url), refused)       # the cause stays in the log
         raise
     watch = _local.watch = _Watch()
     timer = threading.Timer(FETCH_SECONDS, watch.expire)
@@ -171,12 +180,12 @@ def fetch_json(url: str) -> object:
     finally:
         timer.cancel()
     if watch.expired:
-        log.warning("payment request %s: no answer in %s s", url, FETCH_SECONDS)
+        log.warning("payment request %s: no answer in %s s", shown(url), FETCH_SECONDS)
         raise Refused(TOO_SLOW)
     try:
         return json.loads(body)
     except ValueError:
-        log.warning("payment request %s: body is not valid JSON", url)
+        log.warning("payment request %s: body is not valid JSON", shown(url))
         raise Refused(NOT_JSON) from None
 
 
@@ -194,17 +203,17 @@ def _exchange(url: str) -> bytes:
                     raise Refused(TOO_LARGE)
             return body
     except Refused as refused:
-        log.warning("payment request %s refused: %s", url, refused)
+        log.warning("payment request %s refused: %s", shown(url), refused)
         raise
     except urllib.error.HTTPError as error:
-        log.warning("payment request %s: HTTP %s", url, error.code)
+        log.warning("payment request %s: HTTP %s", shown(url), error.code)
         raise Refused(REDIRECTED if 300 <= error.code < 400 else UNREADABLE) from None
     except TimeoutError:
-        log.warning("payment request %s: no answer in %s s", url, FETCH_SECONDS)
+        log.warning("payment request %s: no answer in %s s", shown(url), FETCH_SECONDS)
         raise Refused(TOO_SLOW) from None
     except (urllib.error.URLError, OSError, http.client.HTTPException) as error:
         if isinstance(getattr(error, "reason", None), TimeoutError):
-            log.warning("payment request %s: no answer in %s s", url, FETCH_SECONDS)
+            log.warning("payment request %s: no answer in %s s", shown(url), FETCH_SECONDS)
             raise Refused(TOO_SLOW) from None
-        log.warning("payment request %s: %s", url, error)
+        log.warning("payment request %s: %s", shown(url), error)
         raise Refused(UNREADABLE) from None

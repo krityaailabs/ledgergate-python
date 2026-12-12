@@ -149,7 +149,24 @@ def test_an_address_refusal_goes_to_the_log_with_the_address(caplog) -> None:
     with caplog.at_level("WARNING", logger="ledgergate.outbound"):
         text = refusal("http://core-admin/status.json")
     assert "core-admin" not in text
-    assert "http://core-admin/status.json refused: " + outbound.NOT_A_MERCHANT in caplog.text
+    assert "'http://core-admin/status.json' refused: " + outbound.NOT_A_MERCHANT in caplog.text
+
+
+# Final pass (S08-#13, #14, #15): the same address rules on both tracks.
+@pytest.mark.parametrize("url", [" {site}/good", "{site}/good ", "{site}/go\tod", "{site}/good\n", "{site}/g\x7food"])
+def test_spaces_at_the_ends_and_control_characters_are_refused(site, url) -> None:
+    assert refusal(url.format(site=site)) == outbound.NOT_A_MERCHANT
+
+
+def test_a_port_is_compared_as_a_number(site) -> None:
+    host, port = site.rsplit(":", 1)
+    assert outbound.fetch_json(f"{host}:0{port}/good") == GOOD
+
+
+def test_the_log_hides_a_password_and_escapes_control_characters(caplog) -> None:
+    with caplog.at_level("WARNING", logger="ledgergate.outbound"):
+        refusal("http://user:hunter2@core-admin/x\ny")
+    assert "hunter2" not in caplog.text and "'http://***@core-admin/x\\ny' refused" in caplog.text
 
 
 def test_the_document_is_checked_like_tool_input() -> None:
