@@ -260,7 +260,7 @@ class ScopeGuard:
             from ledgergate import audit, telemetry
 
             telemetry.count_refusal("scope", 403)
-            audit.refused(name, "scope")
+            await audit.refused_async(name, "scope")
             await send({"type": "http.response.start", "status": 403,
                         "headers": [(b"www-authenticate", challenge.encode()), (b"content-length", b"0")]})
             await send({"type": "http.response.body", "body": b""})

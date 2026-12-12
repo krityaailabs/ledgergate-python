@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+import urllib.error
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
@@ -35,8 +36,10 @@ def _send(request: Request) -> dict:
     service called (Keycloak, the Cards API) can join the same trace. No token or body goes on the span."""
     method, address = request.get_method(), urlsplit(request.full_url)
     # Named as the HTTP conventions ask: the method, then the path (both from a small, fixed set).
+    # The exception's type goes on the span, never its message (a message could carry data): no exception event.
     with _tracer.start_as_current_span(f"{method} {address.path}", kind=SpanKind.CLIENT, attributes={
-            "http.request.method": method, "server.address": address.hostname, "url.path": address.path}) as span:
+            "http.request.method": method, "server.address": address.hostname, "url.path": address.path},
+            record_exception=False, set_status_on_exception=False) as span:
         carrier: dict[str, str] = {}
         propagate.inject(carrier)              # traceparent (and tracestate) for the current span
         for header, value in carrier.items():
@@ -45,6 +48,11 @@ def _send(request: Request) -> dict:
             with urlopen(request, timeout=TIMEOUT_SECONDS) as reply:
                 span.set_attribute("http.response.status_code", reply.status)
                 return json.load(reply)
+        except urllib.error.HTTPError as answered:     # an answer, but not a 2xx: its status, as on the Java track
+            span.set_attribute("http.response.status_code", answered.code)
+            span.set_attribute("error.type", str(answered.code))     # HTTP conventions: the status code as text
+            span.set_status(Status(StatusCode.ERROR))
+            raise
         except Exception as cause:
             span.set_attribute("error.type", type(cause).__qualname__)
             span.set_status(Status(StatusCode.ERROR))

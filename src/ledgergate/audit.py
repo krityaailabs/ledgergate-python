@@ -6,10 +6,15 @@ per record, and never edited. Each record carries the hash of the record
 before it and its own hash (a hash chain), so an edited or deleted line shows when the chain is checked
 (labs/s12/verify_audit.py, a separate program, checks it the way an auditor would).
 
+A limit: the chain cannot show that its last records were cut off, because nothing after them points at them.
+Copying the file (or just the hash of its last line) off the machine regularly, as lecture 12.9 says, is what
+detects that: the copy's last hash must still be in the file.
+
 Never in a record: a token, a secret, the tool's arguments (only their digest), free text from the model.
 Every field is a string, so both tracks write the same bytes for the same record.
 """
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -51,7 +56,6 @@ def record_hash(record: dict) -> str:
     The record includes "prev", the hash of the record before it. That is what chains them: change any earlier
     record and its hash changes, so the next record's "prev" no longer matches.
     """
-    # TODO(lab s12): return the SHA-256 (hex) of canonical(record), the record without its "hash" field.
     return hashlib.sha256(canonical({k: v for k, v in record.items() if k != "hash"})).hexdigest()
 
 
@@ -78,7 +82,6 @@ def write(actor: str, client: str, customer: str, tool: str, args: str, outcome:
     """Append one record. Raises AuditUnavailable if it cannot be written to disk."""
     span = trace.get_current_span().get_span_context()
     record = {
-        "time": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
         "id": str(uuid.uuid4()),
         "actor": actor, "client": client, "customer": customer, "tool": tool,
         "args_digest": args, "outcome": outcome,
@@ -86,6 +89,8 @@ def write(actor: str, client: str, customer: str, tool: str, args: str, outcome:
     }
     file = path()
     with _lock:
+        # The time is taken inside the lock, as on the Java track, so the records of one file are in time order.
+        record["time"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
         try:
             record["prev"] = _last_hash(file)
             record["hash"] = record_hash(record)
@@ -115,6 +120,17 @@ def _who() -> tuple[str, str, str]:
     from ledgergate import auth
 
     return auth.signed_in_subject() or "", auth.signed_in_client() or "", auth.signed_in_customer() or ""
+
+
+async def tool_call_async(tool: str, arguments: object, result: str) -> None:
+    """tool_call on a worker thread: the write and its fsync wait for the disk, and the event loop must not.
+    asyncio.to_thread copies the context, so the signed-in user and the span are the same as the caller's."""
+    await asyncio.to_thread(tool_call, tool, arguments, result)
+
+
+async def refused_async(tool: str, reason: str) -> None:
+    """refused on a worker thread, for the same reason."""
+    await asyncio.to_thread(refused, tool, reason)
 
 
 def tool_call(tool: str, arguments: object, result: str) -> None:

@@ -94,8 +94,6 @@ def error_type(result: HandlerResult = None, error: BaseException | None = None)
         return str(INVALID_PARAMS)
     if error is not None:
         return type(error).__qualname__
-    # TODO(lab s12): a tool result with isError true (a CallToolResult, or a dict with "isError": True)
-    # is the error type "tool_error".
     match result:
         case CallToolResult(is_error=True) | {"isError": True}:
             return "tool_error"
@@ -109,7 +107,6 @@ def client_label(client: str | None) -> str:
     ID Metadata Documents and dynamic registration let anyone mint a new client ID, so those all become "other".
     Spans and the audit log keep the exact client.
     """
-    # TODO(lab s12): only a client in KNOWN_CLIENTS keeps its name; any other client, or none, is OTHER_CLIENT.
     return client if client in KNOWN_CLIENTS else OTHER_CLIENT
 
 
@@ -163,4 +160,4 @@ class Observe(ServerMiddleware[Any]):
                 labels["error.type"] = kind
             DURATION.record(time.perf_counter() - started, labels)
             if tool:
-                audit.tool_call(tool_label(tool), ctx.params.get("arguments"), audit.outcome(result, kind))
+                await audit.tool_call_async(tool_label(tool), ctx.params.get("arguments"), audit.outcome(result, kind))

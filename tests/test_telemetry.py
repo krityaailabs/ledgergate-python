@@ -250,3 +250,52 @@ def test_a_log_line_is_json_with_the_trace_it_belongs_to() -> None:
 def test_setup_does_nothing_without_an_endpoint(monkeypatch) -> None:
     monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
     assert telemetry.setup("0.1.0") is False
+
+
+# Final pass (S12-#5, #15): a refusal from Cards is a status on the span, the same on both tracks, and no
+# exception message is put on the span.
+def test_an_http_error_from_cards_is_its_status_on_the_span(monkeypatch) -> None:
+    import io
+    import urllib.error
+
+    from ledgergate import cards_client
+
+    def fake_urlopen(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 503, "Service Unavailable with a secret", {}, io.BytesIO())
+
+    monkeypatch.setattr(cards_client, "urlopen", fake_urlopen)
+    SPANS.clear()
+    with pytest.raises(cards_client.CardsUnavailable):
+        cards_client.fetch_cards("user-token")
+    span = next(s for s in SPANS.get_finished_spans() if s.kind == SpanKind.CLIENT)
+    assert span.attributes["http.response.status_code"] == 503
+    assert span.attributes["error.type"] == "503"
+    assert span.events == () and "secret" not in str(span.status.description)
+
+
+# Final pass (S12-#26): the label rule inside Observe itself, with a context the protocol layer never lets through.
+def test_observe_labels_an_unknown_tool_and_method_other(monkeypatch) -> None:
+    import types
+
+    import anyio
+
+    written = []
+    monkeypatch.setattr(audit, "tool_call", lambda tool, arguments, result: written.append(tool))
+
+    async def call_next(ctx):
+        return {"content": [], "isError": False}
+
+    for method, params in (("tools/call", {"name": "no_such_tool_5d1e", "arguments": {}}), ("x/unknown", {})):
+        anyio.run(telemetry.Observe(), types.SimpleNamespace(method=method, params=params), call_next)
+    labels = [p.attributes for p in duration_points()]
+    assert {"mcp.method.name": "tools/call", "gen_ai.tool.name": "other"}.items() <= next(
+        a for a in labels if a.get("gen_ai.tool.name") == "other").items()
+    assert any(a.get("mcp.method.name") == "other" for a in labels)
+    assert written == ["other"]
+
+
+# Final pass (S12-#17): the canonical JSON of values that are not strings, the same bytes as the Java track's test.
+def test_canonical_json_of_numbers_lists_and_non_ascii() -> None:
+    value = {"b": 5, "a": [True, None, 1.5], "c": "\u00e9\n", "account_id": "A-2006", "limit": 5}
+    assert audit.canonical(value) == '{"a":[true,null,1.5],"account_id":"A-2006","b":5,"c":"\u00e9\\n","limit":5}'.encode()
+    assert audit.args_digest(value) == "921657f40939b0a4d9931a19f1236a1c7332d2846b9b874257810ea6a1588159"
