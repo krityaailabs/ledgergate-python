@@ -163,3 +163,13 @@ def test_the_gateway_starts_with_its_limits_enforced():
     defaults = envoy[envoy.index("- name: defaults"):envoy.index("- name: admin")]
     assert "gateway.limits.enforced" not in defaults, defaults
     assert "default_value: { numerator: 100, denominator: HUNDRED }" in envoy
+
+
+# Final pass (S10-#18): the boundary of the request-state secret's length (MIN_SECRET_LENGTH = 32).
+@pytest.mark.parametrize(("length", "refused"), [(31, True), (32, False)])
+def test_the_secret_must_have_at_least_32_characters(length, refused):
+    env = {"LEDGERGATE_ENV": "production", "LEDGERGATE_AUTH_ISSUER": "https://issuer.example/realms/ledgergate",
+           "LEDGERGATE_RESOURCE_URL": "https://ledgergate.example/mcp"}
+    problems = settings.production_problems(env, request_state_secret="x" * length)
+    assert any("LEDGERGATE_REQUEST_STATE_SECRET" in p for p in problems) is refused
+    assert settings.MIN_SECRET_LENGTH == 32
