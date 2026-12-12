@@ -51,11 +51,13 @@ def call(url, data=None, headers=None):
 
 
 def get_json(url):
+    """The status and the JSON object, or None when the answer is not a 200 with a JSON object."""
     status, _, body = call(url)
     try:
-        return status, (json.loads(body) if status == 200 else None)
+        value = json.loads(body) if status == 200 else None
     except ValueError:
-        sys.exit(f"{url} did not answer with JSON")
+        return status, None                   # not JSON: the caller tries the next address or stops
+    return status, (value if isinstance(value, dict) else None)
 
 
 def main(user, scope=None):
@@ -66,7 +68,10 @@ def main(user, scope=None):
         sys.exit(f"No metadata at {server_url} (HTTP {status}); is LEDGERGATE_URL right?")
     if resource.get("resource") != server_url + "/mcp":          # RFC 9728 3.3: is it about this server?
         sys.exit(f"The metadata is for another resource: {resource.get('resource')}")
-    issuer = resource["authorization_servers"][0]
+    servers = resource.get("authorization_servers")
+    if not isinstance(servers, list) or not servers or not isinstance(servers[0], str):
+        sys.exit("The metadata lists no authorization server")
+    issuer = servers[0]
     # 2. Where are that server's endpoints? Try the spec's three addresses, in order.
     parts = urlsplit(issuer)
     origin, path = f"{parts.scheme}://{parts.netloc}", parts.path.rstrip("/")
