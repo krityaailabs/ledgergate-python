@@ -127,3 +127,15 @@ def test_a_tool_call_without_ledgergate_is_refused_even_for_a_tool_with_no_scope
     reply = send(lab_http, mint(scope="accounts:read"), name="list_accounts", arguments=ARGS["list_accounts"])
     assert reply.status_code == 403
     assert 'scope="ledgergate accounts:read"' in reply.headers["www-authenticate"]
+
+
+# Final pass (S11-#16): the version is checked first on both tracks: an old revision with a false Mcp-Name is told
+# the supported versions (-32022), not that a header does not match (-32020).
+def test_an_old_version_with_a_false_name_is_told_the_supported_versions(lab_http) -> None:
+    headers = BASE | {"MCP-Protocol-Version": "2025-11-25", "Mcp-Method": "tools/call", "Mcp-Name": "get_branch_hours",
+                      "Authorization": f"Bearer {mint()}"}
+    reply = lab_http.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "_meta": META, "name": "list_accounts", "arguments": ARGS["list_accounts"]}})
+    assert reply.status_code == 400
+    assert reply.json()["error"]["code"] == -32022
+    assert reply.json()["error"]["data"] == {"supported": ["2026-07-28"], "requested": "2025-11-25"}
