@@ -49,3 +49,9 @@ def test_a_payment_for_another_customer_is_an_unknown_customer(lab_http) -> None
 def test_a_payment_from_another_customers_account_is_refused(lab_http) -> None:
     pay = ARGS["make_payment"] | {"from_account_id": "A-2001"}
     assert run(lab_http, "make_payment", pay) == (True, "Account 'A-2001' does not belong to customer 'C-1004'.")
+
+
+# Final pass (S02-B5): limit is a JSON integer; a string "5" is refused as on the Java track, not converted.
+def test_a_limit_sent_as_a_string_is_refused(lab_http) -> None:
+    assert run(lab_http, "list_transactions", {"account_id": "A-2006", "limit": 5})[0] is False
+    assert run(lab_http, "list_transactions", {"account_id": "A-2006", "limit": "5"})[0] is True

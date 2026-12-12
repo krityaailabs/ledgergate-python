@@ -40,7 +40,7 @@ def register(mcp: MCPServer) -> list[str]:
     @mcp.tool(title="List an account's transactions", annotations=READ_ONLY)
     def list_transactions(
         account_id: str = Field(description="Account id, for example A-2001"),
-        limit: int = Field(default=10, description=f"Transactions per page, 1 to {MAX_LIMIT}"),
+        limit: int = Field(default=10, strict=True, description=f"Transactions per page, 1 to {MAX_LIMIT}"),
         cursor: str | None = Field(
             default=None, description="next_cursor from the previous page; leave out for the first"
         ),
