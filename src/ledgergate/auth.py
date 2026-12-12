@@ -36,7 +36,7 @@ CLOCK_SKEW_SECONDS = 10      # the same on both tracks
 # What a client asks for when it knows nothing else (the minimal set; payments come later, by step-up).
 # "ledgergate" puts LedgerGate in the token's audience (Keycloak realm); "accounts:read" lets it read accounts.
 SCOPES = ["ledgergate", "accounts:read"]
-# The scope each tool needs, besides "ledgergate". A tool that is not listed needs only a valid token.
+# The scope each tool needs, besides "ledgergate". A tool that is not listed needs only "ledgergate".
 # No scope implies another: there is no hierarchy, so "payments:write" does not let you read.
 TOOL_SCOPES = {
     "list_accounts": "accounts:read",
@@ -246,13 +246,17 @@ class ScopeGuard:
         name = params.get("name") if isinstance(params, dict) else None
         if not isinstance(name, str):          # a list or an object as the name is the protocol layer's to refuse
             name = None
-        needed = self.tool_scopes.get(name) if request.get("method") == "tools/call" else None
+        # Every tool call needs "ledgergate", and a listed tool its own scope too (the same rule as the Java track).
+        needed = (["ledgergate"] + ([self.tool_scopes[name]] if name in self.tool_scopes else [])
+                  if request.get("method") == "tools/call" and name is not None else [])
+        missing = [s for s in needed if s not in signed_in_scopes()]
         # A Mcp-Name header that differs from the body is the protocol layer's to refuse (400), not ours.
         named = Headers(scope=scope).get("mcp-name")
-        if needed is not None and named == name and needed not in signed_in_scopes():
-            challenge = (f'Bearer error="insufficient_scope", scope="ledgergate {needed}", '
-                         f'resource_metadata="{METADATA_URL}", error_description="This tool needs the scope {needed}."')
-            log.info("Refused %s: the token lacks the scope %s", name, needed, extra={"refusal_reason": "scope"})
+        if missing and named == name:
+            own = next((s for s in missing if s != "ledgergate"), "ledgergate")   # the text names the tool's own
+            challenge = (f'Bearer error="insufficient_scope", scope="{" ".join(needed)}", '
+                         f'resource_metadata="{METADATA_URL}", error_description="This tool needs the scope {own}."')
+            log.info("Refused %s: the token lacks the scope %s", name, missing, extra={"refusal_reason": "scope"})
             from ledgergate import audit, telemetry
 
             telemetry.count_refusal("scope", 403)

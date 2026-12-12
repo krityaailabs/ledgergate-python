@@ -72,7 +72,9 @@ class ModernOnly:
         params = request.get("params")
         if request.get("method") == "tools/call" and isinstance(params, dict):
             name = params.get("name")
-            if isinstance(name, str) and name not in self.tool_names:
+            if not isinstance(name, str):          # a list, an object, a number or nothing: as on the Java track
+                return {"code": INVALID_PARAMS, "message": "Malformed CallToolRequest: the tool name must be a string"}
+            if name not in self.tool_names:
                 return {"code": INVALID_PARAMS, "message": f"Unknown tool: {name}"}
         return None
 

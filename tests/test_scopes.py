@@ -114,4 +114,16 @@ def test_a_tool_name_that_is_not_a_string_is_a_protocol_error_not_a_crash(lab_ht
     reply = lab_http.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                                                          "params": {"_meta": META, "name": name, "arguments": {}}})
     assert reply.status_code == 400, reply.text[:200]
-    assert "error" in reply.json()          # a protocol error, before any scope check or tool
+    assert reply.json()["error"]["code"] == -32602   # a protocol error, before any scope check or tool (both tracks)
+
+
+# Final pass (S06-B5): every tool call needs "ledgergate", as on the Java track; a listed tool its own scope too.
+def test_a_tool_call_without_ledgergate_is_refused_even_for_a_tool_with_no_scope_of_its_own(lab_http) -> None:
+    reply = send(lab_http, mint(scope="accounts:read"), name="get_branch_hours", arguments={"branch_code": "BR-001"})
+    assert reply.status_code == 403
+    assert reply.headers["www-authenticate"] == (
+        f'Bearer error="insufficient_scope", scope="ledgergate", resource_metadata="{META_URL}", '
+        'error_description="This tool needs the scope ledgergate."')
+    reply = send(lab_http, mint(scope="accounts:read"), name="list_accounts", arguments=ARGS["list_accounts"])
+    assert reply.status_code == 403
+    assert 'scope="ledgergate accounts:read"' in reply.headers["www-authenticate"]
