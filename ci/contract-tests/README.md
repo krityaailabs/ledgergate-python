@@ -54,3 +54,5 @@ From Section 13, `s13/` checks operations: every alert rule names a runbook page
 rule is loaded and counts refusals by reason but not requests with no token, and a bad token moves the counter the
 alert reads while a missing one does not. It needs the same observability stack and skips when Prometheus cannot be
 reached. At `s13-start`, where the alert is not written yet, all three fail.
+
+`final/` holds checks for fixes made after tag `s14` (the final pass, branch `solutions`): run it with the other folders against that branch; its gateway and observability checks skip on a stack without them.

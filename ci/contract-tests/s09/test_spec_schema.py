@@ -60,6 +60,8 @@ CALLS = {
     "list_cards": {},
     "read_payment_request": {"url": "http://merchant-site/requests/INV-1001.json"},
 }
+# A LATER tool is skipped where it is not offered, so this file cannot see it vanish at a later tag: the folder of
+# the section that adds it checks that it is there (get_statement: s14).
 LATER = {   # tools a later section adds: checked from the tag that offers them (Section 14: the 1.0 release)
     "get_statement": {"account_id": "A-2006", "month": "2026-11"},
 }
@@ -98,6 +100,11 @@ def test_each_tool_definition_and_its_schemas_are_valid(tools, name):
 def test_each_result_matches_the_schema_and_the_tools_output_schema(http, tools, name):
     offered(tools, name)
     result = result_of(call_tool(http, name, (CALLS | LATER)[name]), "CallToolResult")
+    if name == "list_cards" and result.get("isError") is True and getattr(http.auth, "token", None):
+        # list_cards exchanges the user's token at Keycloak. On a long run the sign-in session behind the token can
+        # end before the token does, and the exchange is refused: sign in again once, then call again.
+        http.auth.token = None
+        result = result_of(call_tool(http, name, CALLS[name]), "CallToolResult")
     assert result.get("isError") is not True, result["content"]
     output_schema = tools[name].get("outputSchema")
     if output_schema is not None:

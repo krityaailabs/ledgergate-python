@@ -56,6 +56,7 @@ class Run:
         for item in step:
             if item == "{contract_folders}":
                 out += sorted(p.name for p in (CI / "contract-tests").glob("s[0-9][0-9]") if p.is_dir())
+                out += ["final"] if (CI / "contract-tests" / "final").is_dir() else []     # the final-pass checks
             else:
                 out.append(self.fill(item))
         return out
