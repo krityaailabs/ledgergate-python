@@ -88,7 +88,7 @@ class JwtVerifier:
             log.info("Refused an access token: %s", refused,            # the reason, never the token
                      extra={"refusal_reason": reason})
             return None, reason
-        return AccessToken(token=token, client_id=claims.get("azp", ""), scopes=claims.get("scope", "").split(),
+        return AccessToken(token=token, client_id=claims["azp"], scopes=claims.get("scope", "").split(),
                            expires_at=claims["exp"], subject=claims["sub"], claims=claims), ""
 
     def check(self, token: str) -> dict:
@@ -115,6 +115,9 @@ class JwtVerifier:
             raise jwt.DecodeError("The exp claim is not a number")
         if not isinstance(claims["sub"], str) or not claims["sub"].strip():
             raise jwt.MissingRequiredClaimError("sub")
+        # "azp" names the client; a payment's state is bound to it, so a token without one is refused (both tracks).
+        if not isinstance(claims.get("azp"), str) or not claims["azp"].strip():
+            raise jwt.MissingRequiredClaimError("azp")
         return claims
 
 

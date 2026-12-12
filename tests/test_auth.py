@@ -174,7 +174,8 @@ def test_a_refused_token_is_not_in_the_log(lab_http, caplog) -> None:
     {"sub": ""},                                     # an empty subject names nobody
     {"exp": str(int(time.time()) + 300)},            # "exp" must be a number, not a string
     {"iat": int(time.time()) + 3600},                # issued in the future (beyond the clock skew)
-], ids=["empty-sub", "string-exp", "future-iat"])
+    {"azp": None},                                   # S05-B7: no client named, so nothing to bind a payment to
+], ids=["empty-sub", "string-exp", "future-iat", "no-azp"])
 def test_a_token_with_a_bad_claim_is_refused(claims) -> None:
     verifier = JwtVerifier(ISSUER, RESOURCE, __import__("os").environ["LEDGERGATE_JWKS_URL"])
     access, reason = anyio.run(verifier.verify, mint(**claims))
