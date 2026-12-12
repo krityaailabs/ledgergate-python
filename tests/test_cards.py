@@ -41,3 +41,25 @@ def test_list_cards_is_listed_read_only_with_no_arguments(lab_http) -> None:
     assert card["title"] == "List your cards" and card["annotations"]["readOnlyHint"] is True
     assert card["inputSchema"].get("properties", {}) == {}
     assert set(card["outputSchema"]["properties"]) == {"cards"}
+
+
+# Final pass (S06-B3): after a good exchange, Cards receives the exchanged token, never the user's own.
+def test_cards_receives_the_exchanged_token(monkeypatch) -> None:
+    import io
+    import json
+
+    class Reply(io.BytesIO):
+        status = 200
+
+    answers = [{"access_token": "the-exchanged-token"}, {"cards": []}]
+    sent = []
+
+    def fake_urlopen(request, timeout):
+        sent.append(request)
+        return Reply(json.dumps(answers[len(sent) - 1]).encode())
+
+    monkeypatch.setattr(cards_client, "urlopen", fake_urlopen)
+    assert cards_client.fetch_cards("the-users-token") == []
+    assert [r.full_url for r in sent] == [cards_client.TOKEN_URL, cards_client.CARDS_URL]
+    assert sent[1].get_header("Authorization") == "Bearer the-exchanged-token"
+    assert "the-users-token" not in str(sent[1].headers)

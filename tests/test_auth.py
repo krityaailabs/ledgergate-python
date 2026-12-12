@@ -214,3 +214,13 @@ def test_an_unknown_key_is_refused_when_the_keys_are_cached_but_cannot_be_refres
 def test_no_other_metadata_address_is_served(lab_http, suffix) -> None:
     reply = lab_http.get("/.well-known/oauth-protected-resource" + suffix, follow_redirects=False)
     assert reply.status_code == 404
+
+
+# Final pass (S06-B2): round two checks the state first. A retry with a bad state and another customer's id is
+# refused on the state, so it learns nothing about that customer (contract test 7 in s06 does it over HTTP).
+def test_a_retry_with_a_bad_state_and_another_customer_is_refused_on_the_state(lab_http) -> None:
+    answer = {"arguments": PAY["arguments"] | {"customer_id": "C-1001"},
+              "inputResponses": {"confirm": {"action": "accept", "content": {"confirm": True}}},
+              "requestState": "not-a-state"}
+    error = pay(lab_http, mint(), answer)["error"]
+    assert (error["code"], error["message"]) == (-32602, "Invalid or expired requestState")
