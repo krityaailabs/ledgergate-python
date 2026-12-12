@@ -503,8 +503,9 @@ RUNBOOK_FIELDS = ("What fired", "What it means for clients", "How bad", "Look fi
 
 
 def _alerts() -> dict[str, str]:
-    """Each alert in observability/alerts.yml, by name: the text of its rule."""
-    text = (ROOT / "observability" / "alerts.yml").read_text(encoding="utf-8")
+    """Each alert in observability/alerts.yml, by name: the text of its rule, without comment lines."""
+    lines = (ROOT / "observability" / "alerts.yml").read_text(encoding="utf-8").splitlines()
+    text = "\n".join(line for line in lines if not line.strip().startswith("#"))
     blocks = text.split("- alert: ")[1:]
     return {block.split()[0]: block for block in blocks}
 
@@ -521,7 +522,14 @@ def test_s13_every_alert_names_a_runbook_page_that_exists() -> None:
     for name, rule in _alerts().items():
         url = next((line.split(":", 1)[1].strip().strip('"') for line in rule.splitlines()
                     if line.strip().startswith("runbook_url:")), "")
-        assert url.startswith("runbooks/") and (ROOT / url).is_file(), f"{name}: runbook_url {url!r}"
+        assert url.startswith("runbooks/") and ".." not in url and (ROOT / url).is_file(), f"{name}: runbook_url {url!r}"
+
+
+# Final pass (S13-#3): an alert with its expression or its "for" commented out is not an alert.
+def test_s13_every_alert_has_an_expression_and_a_for() -> None:
+    for name, rule in _alerts().items():
+        keys = {line.strip().split(":", 1)[0] for line in rule.splitlines() if ":" in line}
+        assert {"expr", "for"} <= keys, f"{name}: needs expr and for, has {sorted(keys)}"
 
 
 def test_s13_every_runbook_page_has_the_eight_fields_filled_in() -> None:

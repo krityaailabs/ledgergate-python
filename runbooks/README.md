@@ -15,6 +15,9 @@ page arrives with the alert. Every page has the same eight fields, in this order
 
 Addresses on a lab machine: Grafana `http://localhost:3000`, Jaeger `http://localhost:16686`, Prometheus
 `http://localhost:9090`. `OB` below stands for `docker compose -f compose.yaml -f compose.observability.yaml`.
+The audit log is the file `LEDGERGATE_AUDIT_FILE` names; in the lab's compose file that is
+`/var/lib/ledgergate/audit/ledgergate-audit.jsonl` inside the `ledgergate` container (the `audit` volume). In
+production, use the path your deployment mounts.
 
 | Alert | Page |
 |---|---|
