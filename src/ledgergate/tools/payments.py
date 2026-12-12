@@ -1,4 +1,4 @@
-"""Payment tools: move money between two accounts of the same customer."""
+"""Payment tools: move money from one of the signed-in customer's accounts to another account."""
 
 import hashlib
 import json
@@ -136,6 +136,7 @@ def ask_to_confirm(args: dict, digest: str, caller: str, client: str) -> InputRe
     """Round one: the question for the user, and a state that names the caller, the client the user answers
     in, and this exact request."""
     acc = ACCOUNTS[args["from_account_id"]]
+    # check_payment ran first: a reference holds no double quote, so the quotes below cannot be broken out of.
     question = ElicitRequest(params=ElicitRequestFormParams(
         message=(f"Pay {args['amount']} {acc['currency']} from {args['from_account_id']} to "
                  f"{args['to_account_id']}, reference \"{args['reference']}\"?"),
@@ -200,7 +201,7 @@ def register(mcp: MCPServer) -> list[str]:
         client = signed_in_client()         # and through which client: its "azp"
         if caller is None or client is None:  # cannot happen over HTTP: /mcp refuses a request without a token
             raise MCPError(code=INVALID_REQUEST, message="make_payment needs a signed-in user")
-        if ctx.input_responses is None:
+        if not ctx.input_responses:         # none, or empty: round one on both tracks, never read as a "no"
             # The customer is the signed-in one; another customer's id is answered as an unknown one.
             if customer_id != own_customer():
                 raise ToolError(UNKNOWN_CUSTOMER.format(customer_id))

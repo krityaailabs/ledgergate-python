@@ -109,6 +109,14 @@ def test_a_confirmation_from_another_signed_in_user_is_refused(lab_http) -> None
     assert reply["error"]["message"] == "Invalid or expired requestState"
 
 
+# Final pass (S03-B5, S06-B4): empty inputResponses are round one on both tracks (asked again), never a "no".
+def test_empty_input_responses_are_round_one(lab_http) -> None:
+    first = pay(lab_http, mint())["result"]
+    again = pay(lab_http, mint(), {"inputResponses": {}, "requestState": first["requestState"]})["result"]
+    assert again.get("resultType") == first.get("resultType") == "input_required"
+    assert "inputRequests" in again and "structuredContent" not in again
+
+
 # --- The 401 a client can act on (RFC 6750 3 and 3.1, RFC 9728 5.1), and the metadata document (RFC 9728) ---
 
 METADATA_URL = "http://localhost:8080/.well-known/oauth-protected-resource/mcp"
