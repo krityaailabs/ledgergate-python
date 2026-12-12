@@ -31,7 +31,8 @@ static_resources:
         typed_config:
           "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
           stat_prefix: gateway
-          # Streams that stay open (GET /mcp listen streams) must not be cut by a default timeout.
+          # No idle cut-off for a stream: a tool call may wait on a slow answer (each route sets its own timeout).
+          # (2026-07-28 has no listen stream: GET /mcp answers 405.)
           stream_idle_timeout: 0s
           route_config:
             name: mcp
@@ -138,19 +139,27 @@ static_resources:
               filter_enforced:
                 runtime_key: gateway.limits.enforced
                 default_value: { numerator: 100, denominator: HUNDRED }
+              # A lab-size limit: at most 1000 wildcard buckets (users, and users per tool) are kept at once; past
+              # that Envoy drops the least recently used. A bank sizes this for its users, or uses a rate-limit service.
               max_dynamic_descriptors: 1000
               # Which buckets a request takes a token from: its user's, and its user's for this tool.
               # A request with no user header (no token, or one the gateway could not verify) matches neither.
               rate_limits:
               - actions:
                 - request_headers: { header_name: x-ledgergate-user, descriptor_key: user }
+              # The tool comes from Mcp-Name, a mirrored header, trusted only on 2026-07-28 (G1): on any other version
+              # this descriptor is not made, and the copy refuses the request anyway.
               - actions:
                 - request_headers: { header_name: x-ledgergate-user, descriptor_key: user }
                 - request_headers: { header_name: mcp-name, descriptor_key: tool }
+                - header_value_match:
+                    descriptor_key: version
+                    descriptor_value: "2026-07-28"
+                    headers: [ { name: mcp-protocol-version, string_match: { exact: "2026-07-28" } } ]
               descriptors:
               - entries: [ { key: user, value: "" } ]
                 token_bucket: { max_tokens: 20, tokens_per_fill: 10, fill_interval: 1s }
-              - entries: [ { key: user, value: "" }, { key: tool, value: make_payment } ]
+              - entries: [ { key: user, value: "" }, { key: tool, value: make_payment }, { key: version, value: "2026-07-28" } ]
                 token_bucket: { max_tokens: 5, tokens_per_fill: 5, fill_interval: 60s }
               enable_x_ratelimit_headers: DRAFT_VERSION_03
           # G5: the gateway's store for results the server marked public (cache.lua).

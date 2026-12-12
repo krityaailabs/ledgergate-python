@@ -64,6 +64,8 @@ local function value(text, span)
   return text:sub(span[1], span[2]):match("^%s*(.-)%s*$")
 end
 
+-- os.time() counts whole seconds: an entry may leave the store up to a second early, and the ttlMs a hit reports
+-- may be up to a second high. Both are fine for a list that the server lets clients keep for minutes.
 local function now_ms()
   return os.time() * 1000
 end
@@ -96,7 +98,7 @@ function envoy_on_request(handle)
   if entry and id and entry.expires > now_ms() then
     -- The stored result, under this request's own id, with the time-to-live that is left.
     local left = entry.expires - now_ms()
-    local result = entry.result:gsub('"ttlMs"%s*:%s*%d+', '"ttlMs":' .. left, 1)
+    local result = entry.before .. left .. entry.after     -- only the result's own ttlMs, not one in a description
     local reply = '{"jsonrpc":"2.0","id":' .. id .. ',"result":' .. result .. '}'
     handle:respond({ [":status"] = "200", ["content-type"] = "application/json",
                      ["x-gateway-cache"] = "hit" }, reply)
@@ -123,5 +125,8 @@ function envoy_on_response(handle)
   if value(text, inner["cacheScope"]) ~= '"public"' then return end
   local ttl = tonumber(value(text, inner["ttlMs"]) or "0") or 0
   if ttl <= 0 then return end
-  store[meta["key"]] = { result = result, expires = now_ms() + ttl }
+  -- Kept in two parts around the value of the result's own ttlMs member, so a hit can put the time left there.
+  local span, at = top["result"], inner["ttlMs"]
+  store[meta["key"]] = { before = text:sub(span[1], at[1] - 1), after = text:sub(at[2] + 1, span[2]),
+                         expires = now_ms() + ttl }
 end
