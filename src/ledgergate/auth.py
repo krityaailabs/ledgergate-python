@@ -93,16 +93,29 @@ class JwtVerifier:
 
     def check(self, token: str) -> dict:
         """Every check, or a PyJWTError that says which one failed."""
+        # The header first, before any key fetch: a token that names another algorithm or no key is refused (401)
+        # even while Keycloak's keys cannot be fetched. The same rule on both tracks.
+        header = jwt.get_unverified_header(token)
+        if header.get("alg") != "RS256":
+            raise jwt.InvalidAlgorithmError("The token's algorithm is not allowed")
+        if not isinstance(header.get("kid"), str) or not header["kid"]:
+            raise jwt.PyJWKClientError("The token names no key")
         key = self.keys.get_signing_key_from_jwt(token)       # the public key named by the token's "kid"
-        return jwt.decode(
+        claims = jwt.decode(
             token,
             key.key,
             algorithms=["RS256"],          # signature: only what Keycloak uses; never "none", never HS256
             issuer=self.issuer,            # issuer: exactly our authorization server
-            leeway=CLOCK_SKEW_SECONDS,     # expiry: "exp" in the past (beyond the skew) is refused
+            leeway=CLOCK_SKEW_SECONDS,     # expiry: "exp" in the past (beyond the skew) is refused; "iat" too
             audience=self.audience,        # audience: issued for LedgerGate, not for another server
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
+        # As on the Java track: "exp" is a number (PyJWT would accept "1767225600" as a string), "sub" is not empty.
+        if isinstance(claims["exp"], bool) or not isinstance(claims["exp"], int | float):
+            raise jwt.DecodeError("The exp claim is not a number")
+        if not isinstance(claims["sub"], str) or not claims["sub"].strip():
+            raise jwt.MissingRequiredClaimError("sub")
+        return claims
 
 
 def refusal_reason(refused: jwt.PyJWTError) -> str:

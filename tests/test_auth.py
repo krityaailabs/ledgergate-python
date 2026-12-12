@@ -167,3 +167,34 @@ def test_a_refused_token_is_not_in_the_log(lab_http, caplog) -> None:
     assert reply.status_code == 401
     assert "Refused an access token" in caplog.text
     assert marker not in caplog.text
+
+
+# Final pass (S04-B1): the same claim rules on both tracks.
+@pytest.mark.parametrize("claims", [
+    {"sub": ""},                                     # an empty subject names nobody
+    {"exp": str(int(time.time()) + 300)},            # "exp" must be a number, not a string
+    {"iat": int(time.time()) + 3600},                # issued in the future (beyond the clock skew)
+], ids=["empty-sub", "string-exp", "future-iat"])
+def test_a_token_with_a_bad_claim_is_refused(claims) -> None:
+    verifier = JwtVerifier(ISSUER, RESOURCE, __import__("os").environ["LEDGERGATE_JWKS_URL"])
+    access, reason = anyio.run(verifier.verify, mint(**claims))
+    assert access is None and reason
+
+
+# Final pass (S04-B6): the header is read first, so a forged header is a 401 even while the keys cannot be fetched.
+@pytest.mark.parametrize("forged", [unsigned, signed_with_the_public_key, lambda: mint(kid="")],
+                         ids=["alg-none", "hs256", "no-kid"])
+def test_a_forged_header_is_refused_without_fetching_keys(forged) -> None:
+    verifier = JwtVerifier(ISSUER, RESOURCE, "http://127.0.0.1:1/certs")     # nothing listens on port 1
+    access, reason = anyio.run(verifier.verify, forged())
+    assert access is None and reason == "signature"
+
+
+def test_an_unknown_key_is_refused_when_the_keys_are_cached_but_cannot_be_refreshed() -> None:
+    import os
+
+    verifier = JwtVerifier(ISSUER, RESOURCE, os.environ["LEDGERGATE_JWKS_URL"])
+    assert anyio.run(verifier.verify, mint())[0] is not None                  # the key set is now cached
+    verifier.keys.uri = "http://127.0.0.1:1/certs"                            # Keycloak goes away
+    access, reason = anyio.run(verifier.verify, mint(kid="rotated-key"))
+    assert access is None and reason == "signature"
