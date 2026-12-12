@@ -93,6 +93,11 @@ def test_asking_again_with_the_same_key_returns_the_whole_same_result(http):    
 def test_a_tool_name_that_is_not_a_string_is_invalid_params(http, name):     # S06-B6, S06-B16
     params = {"name": name, "arguments": {}}
     response = rpc(http, "tools/call", params, name="make_payment")
+    if response.status_code == 429 and response.headers.get("server") == "envoy":
+        # Behind the gateway, Mcp-Name make_payment draws on the user's payment bucket (5 a minute), which the
+        # payments of s11 and s14 can leave empty. It refills each minute: wait once, then ask again.
+        time.sleep(61)
+        response = rpc(http, "tools/call", params, name="make_payment")
     assert response.status_code == 400, response.text[:300]
     assert response.json()["error"]["code"] == -32602
 
