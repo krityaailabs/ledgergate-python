@@ -25,6 +25,7 @@ The bank's review board will not let a server that moves money go live on the te
 
 ```
 git switch -c review s14-start
+cp .env.example .env            # only if you have no .env yet (a fresh clone)
 docker compose -f compose.yaml -f compose.gateway.yaml up -d --build
 ```
 

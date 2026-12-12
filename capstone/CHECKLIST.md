@@ -32,7 +32,7 @@ One group of items per section, along the request path. For every item write the
 | 8.1 | The threat model covers what is new in this release | 8.1 | | | |
 | 8.2 | Inputs are checked; outbound calls are limited | 8.7 | | | |
 | 8.3 | No output, log or trace shows a secret, a token or an internal detail | 8.5 | | | |
-| 8.4 | Dependencies and images are pinned; tool definitions match the reviewed lock | 8.4 | | | |
+| 8.4 | Dependencies and images are pinned; tool definitions match the reviewed lock | 8.2, 8.4 | | | |
 | **9** | **The belt** | | | | |
 | 9.1 | The tests that must fail do fail | 9.6 | | | |
 | 9.2 | The pipeline stops a broken or insecure build | 9.7 | | | |
