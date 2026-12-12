@@ -199,3 +199,10 @@ def test_an_unknown_key_is_refused_when_the_keys_are_cached_but_cannot_be_refres
     verifier.keys.uri = "http://127.0.0.1:1/certs"                            # Keycloak goes away
     access, reason = anyio.run(verifier.verify, mint(kid="rotated-key"))
     assert access is None and reason == "signature"
+
+
+# Final pass (S04-B2): only the exact metadata address is served, as on the Java track.
+@pytest.mark.parametrize("suffix", ["", "/", "/other", "/mcp/", "/mcp/extra"])
+def test_no_other_metadata_address_is_served(lab_http, suffix) -> None:
+    reply = lab_http.get("/.well-known/oauth-protected-resource" + suffix, follow_redirects=False)
+    assert reply.status_code == 404

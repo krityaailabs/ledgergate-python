@@ -5,6 +5,7 @@ The tools live in ledgergate/tools/, one module per area; the bank's data and ty
 """
 
 import os
+from urllib.parse import urlsplit
 
 from mcp.server import CacheHint, MCPServer
 from mcp.server.auth.routes import create_protected_resource_routes
@@ -13,7 +14,8 @@ from mcp.server.request_state import RequestStateSecurity
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.routing import Route
 
 from ledgergate import auth, lifecycle, logs, settings, telemetry
 from ledgergate.modern_only import ModernOnly
@@ -116,3 +118,6 @@ app.add_middleware(auth.BearerGuard, verifier=auth.JwtVerifier(auth.ISSUER, auth
 app.router.routes.extend(create_protected_resource_routes(
     resource_url=AnyHttpUrl(auth.RESOURCE), authorization_servers=[AnyHttpUrl(auth.ISSUER)],
     scopes_supported=auth.SCOPES, resource_name="LedgerGate"))
+# Only the exact address: Starlette would redirect the one with a trailing slash to it; Java answers 404 (RFC 9728 3.3).
+app.router.routes.append(Route(urlsplit(auth.METADATA_URL).path + "/",
+                               lambda request: PlainTextResponse("Not Found", status_code=404)))
