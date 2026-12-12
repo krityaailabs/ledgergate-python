@@ -2,7 +2,7 @@
 #   docker compose -f compose.yaml -f compose.prod.yaml -f deploy/release/compose.release.yaml up -d --build
 #   SSL_CERT_FILE=.secrets/caddy-root.crt python deploy/release/loop.py 20 https://localhost:8443/mcp      (in a second terminal)
 #   docker compose -f compose.yaml -f compose.prod.yaml -f deploy/release/compose.release.yaml stop ledgergate
-# Only for this demo: two copies share the payment records of neither (D-10.1), so make no payments here.
+# Only for this demo: two copies share the payment records of neither, so make no payments here.
 services:
   ledgergate-next:
     stop_grace_period: 15s

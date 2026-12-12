@@ -68,7 +68,9 @@ def main():
     parser.add_argument("--ollama", default="http://localhost:11434")
     parser.add_argument("--model", default="qwen3:4b")
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--min-score", type=float, default=0.0)
+    parser.add_argument("--min-score", type=float, default=0.0,
+                        help="the share of right answers needed to pass; the default 0.0 always passes, "
+                             "so the pipeline's threshold (0.85) is what gates")
     parser.add_argument("--questions", default=str(HERE / "questions.json"))
     parser.add_argument("--describe", action="append", default=[], metavar='NAME="text"')
     args = parser.parse_args()
