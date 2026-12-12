@@ -242,6 +242,20 @@ def test_s05_nothing_is_tidied_before_comparing(iss: str, recorded: str) -> None
     assert connect.issuer_problem(iss, recorded, True), f"{iss} was taken to be {recorded}"
 
 
+# Final pass (S05-B3): the main flow's order. The issuer is checked before an error the response reports, then the
+# state; only a response that passes both may be shown or used.
+def test_s05_the_issuer_is_checked_before_an_error_the_response_reports() -> None:
+    flow = {"issuer": KEYCLOAK, "state": "s1"}
+    mixed_up = {"iss": "http://127.0.0.1:8180/realms/ledgergate", "error": "access_denied", "state": "s1"}
+    assert connect.response_problem(mixed_up, flow, True).startswith(
+        "Refused: the authorization response names issuer http://127.0.0.1:8180/realms/ledgergate")
+    assert connect.response_problem({"iss": KEYCLOAK, "error": "x", "state": "s2"}, flow, True) == \
+        "Refused: the state does not match this request"
+    assert connect.response_problem({"iss": KEYCLOAK, "error": "access_denied", "state": "s1"}, flow, True) == \
+        "The authorization server said access_denied: "
+    assert connect.response_problem({"iss": KEYCLOAK, "code": "c", "state": "s1"}, flow, True) is None
+
+
 # --- Section 6 lab: list_transactions needs its scope and answers for the signed-in customer -------------------
 # list_accounts, get_account and make_payment already do both. At tag s06-start the first three fail by design.
 

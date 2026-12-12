@@ -87,6 +87,19 @@ def issuer_problem(iss, recorded_issuer, advertised):
     return None
 
 
+def response_problem(callback, flow, advertised):
+    """What is wrong with an authorization response, in the order it is checked: its issuer first, then its state,
+    and only then an error it reports. None when its code may be used."""
+    problem = issuer_problem(callback.get("iss"), flow["issuer"], advertised)
+    if problem:
+        return f"Refused: {problem}. The code was not sent anywhere."
+    if callback.get("state") != flow["state"]:
+        return "Refused: the state does not match this request"
+    if "error" in callback:
+        return f"The authorization server said {callback['error']}: {callback.get('error_description', '')}"
+    return None
+
+
 def choose_route(issuer, auth_server):
     """The spec's order: a pre-registered client ID for this issuer, then CIMD if the server says it supports
     it, then Dynamic Client Registration if it has an endpoint. None: ask the user for a client ID."""
@@ -199,6 +212,8 @@ def tools_list(server_url, token):
         "Mcp-Method": "tools/list"})
     count = len(json.loads(text)["result"]["tools"]) if status == 200 else None
     print(f"LedgerGate tools/list: HTTP {status}" + (f", {count} tools" if count is not None else ""))
+    if status != 200:
+        sys.exit(1)
 
 
 def main(route, mix_up=False):
@@ -226,7 +241,7 @@ def main(route, mix_up=False):
             sys.exit(f"{issuer} does not say it supports Client ID Metadata Documents")
         client_id = CIMD_CLIENT_ID
     else:
-        client_id = register(auth_server, scope)
+        client_id = register(auth_server, "ledgergate")    # the client's own scope; the sign-in asks for the rest
     print(f"client_id: {client_id}")
     # 3. The authorization request. The issuer is recorded with the PKCE verifier and the state.
     verifier = secrets.token_urlsafe(48)
@@ -243,15 +258,11 @@ def main(route, mix_up=False):
     location = sign_in(endpoint + "?" + urlencode(query), [])
     callback = {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}
     # 5. Check the response before using anything in it: its issuer first, then its state.
-    print(f"Authorization response: iss = {callback.get('iss', '(none)')}")
-    problem = issuer_problem(callback.get("iss"), flow["issuer"],
-                             auth_server.get("authorization_response_iss_parameter_supported") is True)
+    problem = response_problem(callback, flow,
+                               auth_server.get("authorization_response_iss_parameter_supported") is True)
     if problem:
-        sys.exit(f"Refused: {problem}. The code was not sent anywhere.")
-    if callback.get("state") != flow["state"]:
-        sys.exit("Refused: the state does not match this request")
-    if "error" in callback:
-        sys.exit(f"The authorization server said {callback['error']}: {callback.get('error_description', '')}")
+        sys.exit(problem)
+    print(f"Authorization response: iss = {callback.get('iss', '(none)')}")     # printed once it is checked
     # 6. The code buys a token at the recorded issuer's token endpoint, for LedgerGate.
     status, _, body = call(auth_server["token_endpoint"], {
         "grant_type": "authorization_code", "code": callback["code"], "redirect_uri": REDIRECT_URI,
